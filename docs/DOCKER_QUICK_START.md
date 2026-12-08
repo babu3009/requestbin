@@ -10,11 +10,11 @@ docker-compose up -d
 ### Start with PostgreSQL
 ```bash
 # Windows PowerShell
-Copy-Item .env.postgresql .env
+Copy-Item .env.postgresql.sample .env
 docker-compose up -d
 
 # Linux/Mac
-cp .env.postgresql .env
+cp .env.postgresql.sample .env
 docker-compose up -d
 ```
 
@@ -174,8 +174,8 @@ docker-compose logs -f app
 
 - **docker-compose.yml** - Main Docker Compose configuration
 - **.env** - Active environment configuration (git-ignored)
-- **.env.redis** - Redis backend template
-- **.env.postgresql** - PostgreSQL backend template
+- **.env.redis.sample** - Redis backend template
+- **.env.postgresql.sample** - PostgreSQL backend template
 - **switch-backend.ps1** - PowerShell backend switcher
 - **switch-backend.sh** - Bash backend switcher
 

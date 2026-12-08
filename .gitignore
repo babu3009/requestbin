@@ -45,11 +45,10 @@ venv/
 ENV/
 env/
 
-# Environment - ignore active .env but keep templates
+# Environment - ignore real settings, keep samples
 .env
-!.env.redis
-!.env.postgresql
-.env.backup
+.env.*
+!.env*.sample
 
 # Database
 *.db

@@ -26,8 +26,8 @@ The docker-compose.yml has been completely updated to support **both Redis and P
 
 **Three configuration files:**
 - `.env` - Active configuration (used by docker-compose)
-- `.env.redis` - Redis backend template
-- `.env.postgresql` - PostgreSQL backend template
+- `.env.redis.sample` - Redis backend template
+- `.env.postgresql.sample` - PostgreSQL backend template
 
 **Key Environment Variables:**
 ```bash
@@ -90,7 +90,7 @@ BIN_TTL                  # Bin lifetime in seconds (345600 = 96 hours)
 
 **Changes:**
 - Ignore `.env` (active config - may contain secrets)
-- Keep `.env.redis` and `.env.postgresql` (templates)
+- Keep `.env.redis.sample` and `.env.postgresql.sample` (templates)
 - Ignore `.env.backup` (auto-created backups)
 - Added Docker and database ignores
 
@@ -119,10 +119,10 @@ cd requestbin
 
 # Switch to PostgreSQL
 # Windows:
-Copy-Item .env.postgresql .env
+Copy-Item .env.postgresql.sample .env
 
 # Linux/Mac:
-cp .env.postgresql .env
+cp .env.postgresql.sample .env
 
 # Start services
 docker-compose up -d
@@ -152,9 +152,9 @@ docker-compose restart app
 
 ```bash
 # Copy desired configuration
-cp .env.postgresql .env  # For PostgreSQL
+cp .env.postgresql.sample .env  # For PostgreSQL
 # or
-cp .env.redis .env       # For Redis
+cp .env.redis.sample .env       # For Redis
 
 # Restart application
 docker-compose restart app
@@ -295,8 +295,8 @@ For production deployment:
 
 ### New Files
 - `.env` - Active environment configuration
-- `.env.redis` - Redis backend template
-- `.env.postgresql` - PostgreSQL backend template
+- `.env.redis.sample` - Redis backend template
+- `.env.postgresql.sample` - PostgreSQL backend template
 - `switch-backend.ps1` - PowerShell backend switcher
 - `switch-backend.sh` - Bash backend switcher
 - `DOCKER_DEPLOYMENT.md` - Comprehensive deployment guide
