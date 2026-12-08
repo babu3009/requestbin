@@ -3,9 +3,9 @@ PostgreSQL implementation of authentication storage
 """
 
 import psycopg2
-from psycopg2.pool import ThreadedConnectionPool
 from psycopg2.extras import RealDictCursor
 from requestbin.auth.models import AuthStorage, User
+from requestbin.pg import CheckedConnectionPool
 from requestbin import config
 import time
 
@@ -15,7 +15,7 @@ class PostgreSQLAuthStorage(AuthStorage):
     
     def __init__(self):
         """Initialize PostgreSQL connection pool"""
-        self.pool = ThreadedConnectionPool(
+        self.pool = CheckedConnectionPool(
             minconn=1,
             maxconn=10,
             host=config.POSTGRES_HOST,
@@ -26,6 +26,35 @@ class PostgreSQLAuthStorage(AuthStorage):
             sslmode=config.POSTGRES_SSLMODE,
             options=f'-c search_path={config.POSTGRES_SCHEMA}'
         )
+        self._create_tables()
+
+    def _create_tables(self):
+        """Create the schema and users table on an empty database"""
+        conn = self._get_connection()
+        try:
+            with conn.cursor() as cursor:
+                # Check first: CREATE ... IF NOT EXISTS needs rights a running app may not have
+                cursor.execute("SELECT to_regnamespace(%s)", (config.POSTGRES_SCHEMA,))
+                if cursor.fetchone()[0] is None:
+                    cursor.execute(f"CREATE SCHEMA {config.POSTGRES_SCHEMA}")
+                cursor.execute("SELECT to_regclass('users')")
+                if cursor.fetchone()[0] is None:
+                    cursor.execute("""
+                        CREATE TABLE users (
+                            email VARCHAR(255) PRIMARY KEY,
+                            password_hash TEXT NOT NULL,
+                            is_admin BOOLEAN DEFAULT FALSE,
+                            is_approved BOOLEAN DEFAULT FALSE,
+                            email_verified BOOLEAN DEFAULT FALSE,
+                            otp_code VARCHAR(6),
+                            otp_created_at TIMESTAMP,
+                            created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+                            updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+                        )
+                    """)
+            conn.commit()
+        finally:
+            self._release_connection(conn)
     
     def _get_connection(self):
         """Get a connection from the pool"""

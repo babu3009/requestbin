@@ -1,58 +1,20 @@
 {% extends "layout.html" %}
-
-{% block title %}Login - RequestBin{% endblock %}
-
+{% from "_macros.html" import field %}
+{% block title %}Log in - RequestBin{% endblock %}
 {% block content %}
-<div class="container">
-    <div class="row">
-        <div class="span6 offset3">
-            <h2><i class="icon-signin"></i> Login</h2>
-            <p class="text-muted">Sign in to create and manage request bins</p>
-            
-            <form method="POST" action="{{ url_for('auth.login') }}" class="form-horizontal">
-                {{ form.hidden_tag() }}
-                
-                <div class="control-group{% if form.email.errors %} error{% endif %}">
-                    <label class="control-label" for="email">{{ form.email.label }}</label>
-                    <div class="controls">
-                        {{ form.email(class="input-xlarge", placeholder="your@email.com") }}
-                        {% if form.email.errors %}
-                            <span class="help-inline">{{ form.email.errors[0] }}</span>
-                        {% endif %}
-                    </div>
-                </div>
-                
-                <div class="control-group{% if form.password.errors %} error{% endif %}">
-                    <label class="control-label" for="password">{{ form.password.label }}</label>
-                    <div class="controls">
-                        {{ form.password(class="input-xlarge", placeholder="Password") }}
-                        {% if form.password.errors %}
-                            <span class="help-inline">{{ form.password.errors[0] }}</span>
-                        {% endif %}
-                        <span class="help-block">
-                            <a href="{{ url_for('auth.forgot_password') }}">Forgot your password?</a>
-                        </span>
-                    </div>
-                </div>
-                
-                <div class="control-group">
-                    <div class="controls">
-                        <label class="checkbox">
-                            {{ form.remember_me() }} Remember me
-                        </label>
-                    </div>
-                </div>
-                
-                <div class="control-group">
-                    <div class="controls">
-                        {{ form.submit(class="btn btn-primary btn-large") }}
-                    </div>
-                </div>
-            </form>
-            
-            <hr>
-            <p>Don't have an account? <a href="{{ url_for('auth.register') }}">Register here</a></p>
-        </div>
+<div class="auth">
+  <h1>Log in</h1>
+  <p>Create and inspect your request bins.</p>
+  <form method="POST" action="{{ url_for('auth.login', next=request.args.get('next')) }}">
+    {{ form.hidden_tag() }}
+    {{ field(form.email, type='email', autocomplete='username') }}
+    {{ field(form.password, autocomplete='current-password') }}
+    <div class="field label-row">
+      <label class="check">{{ form.remember_me() }} Remember me</label>
+      <a href="{{ url_for('auth.forgot_password') }}">Forgot password?</a>
     </div>
+    {{ form.submit(class="btn btn-primary submit", value="Log in") }}
+  </form>
+  <p class="auth-foot">No account yet? <a href="{{ url_for('auth.register') }}">Register</a></p>
 </div>
 {% endblock %}

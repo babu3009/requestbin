@@ -1,83 +1,69 @@
 {% extends "layout.html" %}
-{% block head %}
-    <script type="text/javascript">
-      function createBin() {
-        {% if not current_user.is_authenticated %}
-          alert("Please log in to create a request bin");
-          window.location.href = "/login";
-          return;
-        {% elif not current_user.is_approved %}
-          alert("Your account is pending approval. Please wait for an administrator to approve your registration.");
-          return;
-        {% endif %}
-        
-        var name = null
-        if($('#custom').prop("checked") == true) {
-          name = prompt("Enter a name for your bin:");
-          if (name === null) {
-              return; //break out of the function early
-          }
-        }
-
-        $.ajax({
-          'url': '/api/v1/bins', 
-          'type': 'POST', 
-          'data': {
-            'private': $('#private').prop("checked"),
-            'custom_name' : name
-          },
-          'success': function(data) {
-            window.location.href = "/"+data['name']+"?inspect";
-          },
-          'error': function(xhr) {
-            if(xhr.status === 401) {
-              alert("Please log in to create a request bin");
-              window.location.href = "/login";
-            } else if(xhr.status === 403) {
-              alert("Your account is pending approval. Please wait for an administrator to approve your registration.");
-            } else {
-              alert("Error creating bin: " + (xhr.responseJSON?.error || "Unknown error"));
-            }
-          }
-        });
-      }
-    </script>
-{% endblock %}
+{% from "_macros.html" import swatch %}
 {% block content %}
-    <div class="row-fluid">
-        <div class="banner-hero">
-            <h2 class="banner-header"><span class="accent-bg-red">Inspect HTTP Requests</span></h2>
-            <h3 class="banner-subheader">
-              RequestBin Enterprise gives you a URL that will collect requests made to it and let you inspect them in a human-friendly way.<br>
-              Use RequestBin Enterprise to see what your HTTP client is sending or to inspect and debug webhook requests.</h3>
+<div class="intro">
+  <h1>Inspect HTTP requests</h1>
+  <p>Create a bin to get a URL. Point a webhook or HTTP client at it, and read every request it receives.</p>
+</div>
 
-            {% if not current_user.is_authenticated %}
-            <div class="alert alert-info">
-              <strong><i class="icon-info-circle"></i> Authentication Required:</strong> 
-              Please <a href="/login">log in</a> or <a href="/register">register</a> to create request bins.
-            </div>
-            {% elif not current_user.is_approved %}
-            <div class="alert alert-warning">
-              <strong><i class="icon-clock"></i> Account Pending Approval:</strong> 
-              Your account is awaiting administrator approval. You will be able to create request bins once approved.
-            </div>
-            {% endif %}
+{% if not current_user.is_authenticated %}
+<div class="btn-row">
+  <a class="btn btn-primary" href="/login">Log in to create a bin</a>
+  <a class="btn" href="/register">Register</a>
+</div>
+<div class="sample" aria-label="Example of captured requests" role="img">
+  <ul>
+    <li><span class="method-badge method-POST">POST</span> /orders/webhook</li>
+    <li><span class="method-badge method-GET">GET</span> /health</li>
+    <li><span class="method-badge method-PUT">PUT</span> /orders/1042</li>
+  </ul>
+  <pre>Content-Type: application/json
+X-Event: order.created
 
-            <form class="form-inline">
-              <p class="banner-button">
-                <a class="btn btn-success btn-large" onclick="createBin()"><i class="icon-plus-sign"></i> Create a RequestBin</a>
-              </p>
-              
-              <p class="banner-option">
-                <label class="checkbox" title="Use Custom Name">
-                  <input id="custom" type="checkbox" /> &nbsp;Custom Name  &nbsp;
-                </label>
-
-                <label class="checkbox" title="Private bins can only be viewed by you using a browser cookie">
-                  <input id="private" type="checkbox" /> &nbsp;Private <small>(only viewable from this browser)</small>
-                </label>
-              </p>
-            </form>
-        </div>
+{
+  <span class="tok-key">"order"</span>: <span class="tok-num">1042</span>,
+  <span class="tok-key">"status"</span>: <span class="tok-str">"created"</span>
+}</pre>
+</div>
+{% elif not current_user.is_approved %}
+<p class="notice notice-warning"><strong>Waiting for approval.</strong> You can create bins as soon as an administrator approves your account.</p>
+{% else %}
+<form class="composer" onsubmit="createBin(event)">
+  <label for="custom">Bin name (optional)</label>
+  <div class="composer-row">
+    <div class="name-input">
+      <span aria-hidden="true">/</span>
+      <input id="custom" name="custom_name" type="text" placeholder="random-name" autocomplete="off" spellcheck="false" pattern="\s*[A-Za-z0-9._~\/\-]+\s*" title="Use letters, numbers, dots, dashes and underscores">
     </div>
+    <button type="submit" class="btn btn-primary">Create bin</button>
+  </div>
+  <div class="composer-options">
+    <label class="check"><input id="private" name="private" type="checkbox"> Private: only this browser can view it</label>
+  </div>
+  <p class="field-error" id="create-error" role="alert" hidden></p>
+</form>
+
+<section class="section">
+  <div class="section-head"><h2>Recent bins</h2></div>
+  <div class="table-wrap">
+    {% if recent %}
+    <table class="table" id="recent">
+      <thead><tr><th>Bin</th><th class="num">Requests</th><th>Created</th><th>Access</th></tr></thead>
+      <tbody>
+        {% for bin in recent %}
+        <tr>
+          <td><a class="bin-link" href="/{{ bin.name }}?inspect">{{ swatch(bin) }}{{ bin.name }}</a></td>
+          <td class="num">{{ bin.request_count }}</td>
+          <td>{% if bin.created %}{{ bin.created|approximate_time }} ago{% endif %}</td>
+          <td>{% if bin.private %}<i class="icon-lock" aria-hidden="true"></i> Private{% else %}<span class="muted">Public</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="empty">No bins yet. Create one above to get your first URL.</p>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
 {% endblock %}

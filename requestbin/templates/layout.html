@@ -1,119 +1,74 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}RequestBin Enterprise &mdash; Collect, inspect and debug HTTP requests and webhooks{% endblock %}</title>
-    {% block icon %}<link href="/static/img/logo.png" rel="shortcut icon" />{% endblock %}
-    <link href="/static/css/bootstrap.css" rel="stylesheet" media="screen">
-    <link href="/static/css/responsive.css" rel="stylesheet" media="screen">
-    <link href="/static/css/styles.css" rel="stylesheet" media="screen">
-    <link href="/static/css/font-awesome.min.css" rel="stylesheet" media="screen">
-    <link type="text/css" href="/static/css/prettify.css" rel="stylesheet" />
-    <script type="text/javascript" src="/static/js/jquery.min.js"></script>
-    <script type="text/javascript" src="/static/js/bootstrap.min.js"></script>
-    <script type="text/javascript" src="/static/js/prettify.js"></script>
-    <script type="text/javascript" src="/static/js/app.js"></script>
+    {% block icon %}<link href="/static/img/logo.png" rel="shortcut icon">{% endblock %}
+    <script>try { var t = localStorage.getItem('rb-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+    <link href="/static/css/font-awesome.min.css" rel="stylesheet">
+    <link href="/static/css/styles.css?v=3" rel="stylesheet">
     {% block head %}{% endblock %}
+    <script src="/static/js/app.js?v=3" defer></script>
   </head>
-  <body onload="prettyPrint()">
-
-    <div class="header-wrap">
-        <header class="row-fluid">
-            <div class="span12">
-              <h1 class="logo">
-                <a href="/"><img src="/static/img/logo-2x.png" height="38" width="44" /></a>
-                <a href="/"><span class="logo-accent">Request</span>Bin Enterprise</a>
-              </h1>
-                <nav>
-                    <ul class="nav-menu">
-                        <li>{% block binurl %}{% endblock %}</li>
-                        {% if current_user.is_authenticated %}
-                        <li class="dropdown">
-                            <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">
-                                <i class="icon-user"></i> {{ current_user.email }} <span class="caret"></span>
-                            </a>
-                            <ul class="dropdown-menu">
-                                <li><a href="/"><i class="icon-home"></i> Home</a></li>
-                                <li><a href="/about"><i class="icon-info-sign"></i> About</a></li>
-                                <li><a href="/profile"><i class="icon-user"></i> Profile</a></li>
-                                {% if current_user.is_admin %}
-                                <li><a href="/admin/users"><i class="icon-shield"></i> Admin</a></li>
-                                {% endif %}
-                                <li class="divider"></li>
-                                <li><a href="/logout"><i class="icon-signout"></i> Logout</a></li>
-                            </ul>
-                        </li>
-                        {% else %}
-                        <li class="dropdown">
-                            <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">
-                                <i class="icon-user"></i> Account <span class="caret"></span>
-                            </a>
-                            <ul class="dropdown-menu">
-                                <li><a href="/"><i class="icon-home"></i> Home</a></li>
-                                <li><a href="/about"><i class="icon-info-sign"></i> About</a></li>
-                                <li class="divider"></li>
-                                <li><a href="/login"><i class="icon-signin"></i> Login</a></li>
-                                <li><a href="/register"><i class="icon-edit"></i> Register</a></li>
-                            </ul>
-                        </li>
-                        {% endif %}
-                    </ul>
-                </nav>
-            </div>
-        </header>
-    </div>
-
-    <div id="content" class="row-fluid">
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-          <div class="span12">
-            {% for category, message in messages %}
-              <div class="alert alert-{{ category if category != 'error' else 'danger' }} alert-dismissible">
-                <button type="button" class="close" data-dismiss="alert">&times;</button>
-                {{ message }}
-              </div>
-            {% endfor %}
-          </div>
-        {% endif %}
-      {% endwith %}
-      
-      {% set width = 12 %}
-      {% if recent %} {% set width = 10 %} {% endif %}
-      <div class="span{{width}} content-wrap">
-          {% block content %}
-          {% endblock %}
+  <body class="{% block body_class %}{% endblock %}">
+    <a class="skip-link" href="#content">Skip to content</a>
+    <header class="app-header">
+      <a class="brand" href="/">
+        <img src="/static/img/logo-2x.png" height="26" width="30" alt="">
+        <span>RequestBin <span>Enterprise</span></span>
+      </a>
+      <nav class="btn-row" aria-label="Main">
+        <a class="nav-link" href="/about">About</a>
+        {% if not current_user.is_authenticated %}<a class="nav-link" href="/login">Log in</a>{% endif %}
+      </nav>
+      <button type="button" class="btn btn-quiet icon-btn" id="theme-toggle" title="Switch light or dark theme" aria-label="Switch light or dark theme"><i class="icon-adjust" aria-hidden="true"></i></button>
+      <div class="dropdown">
+        <button type="button" class="btn btn-quiet dropdown-toggle" aria-expanded="false" title="Account menu">
+          <i class="icon-user" aria-hidden="true"></i>
+          <span class="account-label">{{ current_user.email if current_user.is_authenticated else 'Account' }}</span>
+          <span class="sr-only">Account menu</span>
+          <i class="icon-caret-down" aria-hidden="true"></i>
+        </button>
+        <ul class="dropdown-menu">
+          <li><a href="/"><i class="icon-home" aria-hidden="true"></i> Home</a></li>
+          <li><a href="/about"><i class="icon-info-sign" aria-hidden="true"></i> About</a></li>
+          {% if current_user.is_authenticated %}
+          <li><a href="/profile"><i class="icon-user" aria-hidden="true"></i> Profile</a></li>
+          {% if current_user.is_admin %}
+          <li><a href="/admin/users"><i class="icon-group" aria-hidden="true"></i> Manage users</a></li>
+          {% endif %}
+          <li class="divider"></li>
+          <li><a href="/logout"><i class="icon-signout" aria-hidden="true"></i> Log out</a></li>
+          {% else %}
+          <li class="divider"></li>
+          <li><a href="/login"><i class="icon-signin" aria-hidden="true"></i> Log in</a></li>
+          <li><a href="/register"><i class="icon-edit" aria-hidden="true"></i> Register</a></li>
+          {% endif %}
+        </ul>
       </div>
+    </header>
 
-      {% if recent %}
-        <div class="span2">
-          {% block sidebar %}
-          <h5><i class="icon-time"></i> History</h5>
-          <ul id="recent">
-            {% for bin in recent %}
-            <li>
-              <a href="/{{bin.name}}?inspect"><i class="icon-circle" style="color: rgb{{bin.color}}"></i></a>
-              <a href="/{{bin.name}}?inspect">{{bin.name}}</a> {% if bin.private %}<i class="icon-lock"></i>{% endif %}
-              ({{bin.request_count}})
-
-            </li>
-            {% else %}
-            <p style="margin-left: -24px; color: gray;">
-              No recent bins.
-            </p>
-            {% endfor %}
-          </ul>
-          {% endblock %}
-        </div>
-        {% endif %}
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="flashes" role="status">
+      {% for category, message in messages %}
+      <div class="alert alert-{{ category if category != 'error' else 'danger' }}">
+        <span>{{ message }}</span>
+        <button type="button" class="close" aria-label="Dismiss">&times;</button>
+      </div>
+      {% endfor %}
     </div>
+    {% endif %}
+    {% endwith %}
 
-    <div class="footer-wrap">
-        <footer class="row-fluid">
-            <div class="span12">
-                <p class="copyright">RequestBin Enterprise by <strong>babu3009</strong><br>MIT Licence</p>
-            </div>
-        </footer>
-    </div>
-    {% block script %}
+    <main id="content" class="page" tabindex="-1">
+      {% block content %}{% endblock %}
+    </main>
+
+    {% block footer %}
+    <footer class="app-footer">RequestBin Enterprise by <strong>babu3009</strong>. MIT Licence.</footer>
     {% endblock %}
+    {% block script %}{% endblock %}
   </body>
 </html>

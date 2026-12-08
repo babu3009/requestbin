@@ -1,35 +1,27 @@
 import time
 import operator
-import gevent   
 
 from requestbin.models import Bin
 
 from requestbin import config
 
 class MemoryStorage():
-    cleanup_interval = config.CLEANUP_INTERVAL
-
     def __init__(self, bin_ttl):
         self.bin_ttl = bin_ttl
         self.bins = {}
         self.request_count = 0
 
-    def do_start(self):
-        self.spawn(self._cleanup_loop)
-
-    def _cleanup_loop(self):
-        while True:
-            gevent.sleep(self.cleanup_interval)
-            self._expire_bins()
-
     def _expire_bins(self):
         expiry = time.time() - self.bin_ttl
-        for name, bin in self.bins.items():
+        for name, bin in list(self.bins.items()):
             if bin.created < expiry:
                 self.bins.pop(name)
 
     def create_bin(self, private=False, custom_name=None, owner_email=None) -> Bin:
+        self._expire_bins()
         bin = Bin(private, custom_name, owner_email)
+        if bin.name in self.bins:
+            raise ValueError("A bin with this name already exists")
         self.bins[bin.name] = bin
         return self.bins[bin.name]
 
@@ -38,6 +30,7 @@ class MemoryStorage():
         self.request_count += 1
 
     def count_bins(self):
+        self._expire_bins()
         return len(self.bins)
 
     def count_requests(self):
@@ -47,10 +40,12 @@ class MemoryStorage():
         return None
 
     def lookup_bin(self, name) -> Bin:
+        self._expire_bins()
         return self.bins[name]
 
     def get_bins_by_owner(self, owner_email):
         """Retrieve all bins owned by a specific user"""
+        self._expire_bins()
         bins = []
         try:
             for bin in self.bins.values():

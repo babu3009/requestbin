@@ -14,14 +14,23 @@ ROOT_URL = "http://localhost:3200"
 
 PORT_NUMBER = 3200
 
-ENABLE_CORS = False
+ENABLE_CORS = os.environ.get('ENABLE_CORS', '').lower() in ('1', 'true', 'yes', 'on')
 CORS_ORIGINS = "*"
 
-FLASK_SESSION_SECRET_KEY = os.environ.get("SESSION_SECRET_KEY", "N1BKhJLnBqLpexOZdklsfDKFJDKFadsfs9a3r324YB7B73AglRmrHMDQ9RhXz35")
+_DEFAULT_SESSION_KEY = "N1BKhJLnBqLpexOZdklsfDKFJDKFadsfs9a3r324YB7B73AglRmrHMDQ9RhXz35"
+FLASK_SESSION_SECRET_KEY = (os.environ.get("FLASK_SESSION_SECRET_KEY")
+                            or os.environ.get("SESSION_SECRET_KEY")
+                            or _DEFAULT_SESSION_KEY)
 
-BIN_TTL = 96*3600
+BIN_TTL = int(os.environ.get('BIN_TTL') or 96*3600)
 # Storage backend can be overridden by environment variable
-STORAGE_BACKEND = os.environ.get('STORAGE_BACKEND', "requestbin.storage.memory.MemoryStorage")
+STORAGE_BACKEND = os.environ.get('STORAGE_BACKEND') or 'memory'
+# Short names are accepted as well as full class paths
+STORAGE_BACKEND = {
+    'memory': 'requestbin.storage.memory.MemoryStorage',
+    'redis': 'requestbin.storage.redis.RedisStorage',
+    'postgresql': 'requestbin.storage.postgresql.PostgreSQLStorage',
+}.get(STORAGE_BACKEND.lower(), STORAGE_BACKEND)
 MAX_RAW_SIZE = int(os.environ.get('MAX_RAW_SIZE', 1024*10))
 IGNORE_HEADERS = []
 MAX_REQUESTS = int(os.environ.get('MAX_REQUESTS', 100))
@@ -169,7 +178,9 @@ if REALM == 'prod':
     DEBUG = False
     ROOT_URL = "http://requestb.in"
 
-    FLASK_SESSION_SECRET_KEY = os.environ.get("SESSION_SECRET_KEY", FLASK_SESSION_SECRET_KEY)
+    if FLASK_SESSION_SECRET_KEY == _DEFAULT_SESSION_KEY:
+        print("WARNING: FLASK_SESSION_SECRET_KEY is not set. The built-in key is public, "
+              "so anyone can forge a login. Set it before going live.")
     
     BUGSNAG_KEY = os.environ.get("BUGSNAG_KEY", BUGSNAG_KEY)
 
