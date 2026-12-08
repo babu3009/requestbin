@@ -4,6 +4,7 @@ Comprehensive module test for RequestBin Enterprise with Authentication
 Tests all modules individually
 """
 
+import _setup  # noqa: F401
 import os
 import sys
 
@@ -384,7 +385,7 @@ def main():
         print("\nYour RequestBin Enterprise installation is ready to use!")
         print("\nNext steps:")
         print("  1. Run: python web.py")
-        print("  2. Visit: http://localhost:4000")
+        print("  2. Visit: http://localhost:3200")
         print("  3. Login: admin@requestbin.local / admin123")
         return 0
     else:

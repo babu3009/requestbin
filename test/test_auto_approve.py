@@ -1,6 +1,7 @@
 """
 Test AUTO_APPROVE_DOMAINS functionality with universal OTP verification
 """
+import _setup  # noqa: F401
 import os
 import sys
 

@@ -1,106 +1,53 @@
-# PostgreSQL Setup Instructions
+# PostgreSQL scripts and troubleshooting
 
-## ✅ Configuration Updated
+The app creates its own tables and admin account, so you normally need none of these scripts. Use them if the app's database user is not allowed to create tables, or to reset the admin account.
 
-Your PostgreSQL connection details have been configured in `run-local-postgres.ps1`:
+## Scripts
 
-- **Host:** localhost
-- **Port:** 55234
-- **Database:** your-postgres-db
-- **Username:** your-postgres-user
-- **Password:** your-postgres-password
-- **Schema:** requestbin_app
+The Python scripts do not read `.env`. Set the connection first:
 
-## 🚀 Next Steps
-
-### 1. Initialize the Database Schema
-
-Run this command to create all tables in your PostgreSQL database:
-
-```powershell
-$env:PGPASSWORD='your-postgres-password'; psql -h localhost -p 55234 -U your-postgres-user -d your-postgres-db -f schema.sql
+```bash
+export POSTGRES_HOST=localhost POSTGRES_PORT=5432 POSTGRES_DB=requestbin
+export POSTGRES_USER=requestbin POSTGRES_PASSWORD='<password>'
 ```
 
-This will:
-- Create the `requestbin_app` schema
-- Create all necessary tables (bins, requests, users, otps, stats)
-- Set up indexes and permissions
-
-### 2. Stop Current Application
-
-If the app is running, press `Ctrl+C` to stop it.
-
-### 3. Start with PostgreSQL Backend
-
 ```powershell
-.\run-local-postgres.ps1
+$env:POSTGRES_HOST = "localhost"; $env:POSTGRES_PORT = "5432"; $env:POSTGRES_DB = "requestbin"
+$env:POSTGRES_USER = "requestbin"; $env:POSTGRES_PASSWORD = "<password>"
 ```
 
-This will start the application with persistent PostgreSQL storage.
+### Create the tables
 
-### 4. Login and Test
+With `psql`, from the project folder:
 
-1. Open browser: http://localhost:4000
-2. Login with admin credentials:
-   - Email: `admin@requestbin.local`
-   - Password: `your-admin-password`
-3. Click "Create a RequestBin"
-4. The bin should now persist even after app restart!
-
-## 🔍 Troubleshooting "Bin Not found" Error
-
-If you're still seeing "Bin Not found", check:
-
-### ✅ Are you logged in?
-- Go to http://localhost:4000/login
-- Use admin credentials above
-- After login, you should be redirected to home page
-
-### ✅ Is the schema initialized?
-- Run the psql command from step 1 above
-- Check for any errors in the output
-
-### ✅ Is the app using PostgreSQL?
-- After running `.\run-local-postgres.ps1`, you should see:
-  ```
-  STORAGE_BACKEND: requestbin.storage.postgresql.PostgreSQLStorage
-  ```
-
-### ✅ Check application logs
-- Look for any PostgreSQL connection errors
-- OTP codes for registration will print to console
-
-## 📝 Quick Commands Reference
-
-**Initialize schema:**
-```powershell
-$env:PGPASSWORD='your-postgres-password'; psql -h localhost -p 55234 -U your-postgres-user -d your-postgres-db -f schema.sql
+```bash
+psql -h localhost -U requestbin -d requestbin -f scripts/database/schema.sql
 ```
 
-**Start with PostgreSQL:**
-```powershell
-.\run-local-postgres.ps1
+Or with Python, which also creates the admin account. **If that account exists, its password is reset.** The password is printed on screen.
+
+```bash
+export ADMIN_EMAIL='<email>' ADMIN_PASSWORD='<password>'
+cd scripts/database
+python init_postgres_schema.py
 ```
 
-**Start with Memory (testing only):**
-```powershell
-.\run-local-memory.ps1
+Run it from `scripts/database`, because it looks for `schema.sql` in the current folder.
+
+### Change a password
+
+```bash
+python scripts/admin/change_password.py
 ```
 
-**Run diagnostics:**
-```powershell
-python diagnose.py
-```
+It asks for the email address and new password, and shows the password as you type.
 
-## 🎯 Why This Fixes "Bin Not found"
+## Troubleshooting
 
-The error occurred because:
-1. Without proper configuration, bins were stored in memory
-2. Authentication wasn't working correctly
-3. Sessions weren't persisting
-
-With PostgreSQL:
-- ✅ Bins are stored in database
-- ✅ Sessions are properly managed
-- ✅ Authentication works correctly
-- ✅ Data persists across restarts
+| Error | What to do |
+|---|---|
+| `could not connect to server` or `connection refused` | Check that PostgreSQL is running with `pg_isready -h localhost -p 5432`. If you use a tunnel to a remote database, check that it is open |
+| `password authentication failed` | Check `POSTGRES_USER` and `POSTGRES_PASSWORD`. Variables in your shell override `.env` |
+| `database "requestbin" does not exist` | Create it. See the [quick start](POSTGRESQL_QUICKSTART.md) |
+| `permission denied` | Grant access. See [Schema](POSTGRES_SCHEMA.md#permissions) |
+| `relation "users" does not exist` | `POSTGRES_SCHEMA` is wrong, or the tables have not been created |

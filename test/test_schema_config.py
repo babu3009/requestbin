@@ -1,6 +1,7 @@
 """
 Test PostgreSQL schema configuration
 """
+import _setup  # noqa: F401
 import os
 
 # Set environment for testing

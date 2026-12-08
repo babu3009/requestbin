@@ -1,89 +1,20 @@
-# ✅ SUCCESS - Application Running!
+# First-run check
 
-## 🎉 Problem SOLVED!
+Use this list to confirm that a new installation or deployment works.
 
-Your RequestBin application is now running successfully with PostgreSQL backend!
+1. **Open the home page.** It loads without errors.
+2. **Log in as admin.** Use the `ADMIN_EMAIL` and `ADMIN_PASSWORD` you set.
+3. **Create a bin.** You see "Your bin is ready".
+4. **Select "Send a test request".** The inspector opens with one request.
+5. **Send another from a terminal.** It appears without reloading the page:
 
-### ✅ What's Working:
+   ```bash
+   curl -X POST -d "fizz=buzz" <bin-url>
+   ```
 
-- **Server:** Running on http://localhost:4000
-- **Storage:** PostgreSQL (persistent storage)
-- **Database:** your-postgres-db
-- **Schema:** requestbin_app
-- **Authentication:** Fully configured
+6. **Register a second account.** The code arrives by email, or in the log if email is not set up.
+7. **Restart the app.** With PostgreSQL, the bin and both accounts are still there. With Redis, the bin is still there.
 
-### 🚀 How to Use:
+On a live system, also check that the log has no `FLASK_SESSION_SECRET_KEY is not set` warning.
 
-1. **Open your browser:** http://localhost:4000
-
-2. **Login:**
-   - Email: `admin@requestbin.local`
-   - Password: `your-admin-password`
-
-3. **Create bins:**
-   - Click "Create a RequestBin"
-   - Bins will be created successfully! ✅
-   - They will persist even after app restart
-
-### ✨ "Bin Not found" Error - FIXED!
-
-The error is now resolved because:
-- ✅ PostgreSQL backend properly configured
-- ✅ Database schema initialized
-- ✅ Environment variables set correctly
-- ✅ Bins persist in database (not memory)
-- ✅ Sessions work properly
-- ✅ Authentication configured
-
-### 🔄 To Start the Application Again:
-
-Just run this command in PowerShell:
-
-```powershell
-.\run-postgres.bat
-```
-
-This will:
-1. Activate the conda `requestbin` environment
-2. Set all PostgreSQL environment variables
-3. Start the Flask application
-4. Open on http://localhost:4000
-
-### 📝 Files You Can Use:
-
-| File | Purpose |
-|------|---------|
-| `run-postgres.bat` | **Start app with PostgreSQL** (RECOMMENDED) |
-| `run-local-postgres.ps1` | Alternative PowerShell script to start app |
-| `run-local-memory.ps1` | Start with memory backend (testing only) |
-| `init_postgres_schema.py` | Initialize/reset database schema |
-| `diagnose.py` | Check configuration and connectivity |
-
-### 🎯 Test It Now:
-
-1. Keep the application running (you should see "Running on http://127.0.0.1:4000")
-2. Open browser: http://localhost:4000
-3. Login with admin credentials
-4. Click "Create a RequestBin"
-5. **Success!** Your bin will be created and you'll see it in the list
-
-### 🛑 To Stop the Application:
-
-Press `Ctrl+C` in the terminal where it's running.
-
-### ✅ Production Deployment:
-
-When ready to deploy to SAP BTP:
-
-```powershell
-cf push -f manifest-postgresql.yml
-```
-
-Make sure to:
-1. Update SMTP credentials in manifest
-2. Change ADMIN_PASSWORD to something secure
-3. Run schema.sql on the production PostgreSQL instance
-
----
-
-**Everything is working! Your "Bin Not found" error is completely resolved! 🎉**
+If a step fails, see [Troubleshooting](QUICKSTART.md#troubleshooting).

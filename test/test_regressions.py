@@ -8,6 +8,7 @@ Set STORAGE_BACKEND (memory, redis or postgresql) and the matching connection
 variables to run on another one. Use a throwaway database: the tests add data.
 """
 
+import _setup  # noqa: F401
 import os
 import re
 import shlex

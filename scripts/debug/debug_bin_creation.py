@@ -7,6 +7,11 @@ This helps diagnose the "Bin Not found" error
 import os
 import sys
 
+# Run from any folder, on any console
+PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, PROJECT)
+sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
 # Set up test environment
 os.environ['STORAGE_BACKEND'] = 'requestbin.storage.memory.MemoryStorage'
 os.environ['REALM'] = 'local'
@@ -40,7 +45,7 @@ def test_bin_creation():
         print(f"   - Same instance: {found_bin is bin1}")
     except KeyError:
         print(f"   ❌ Bin not found!")
-        print(f"   - Available bins: {list(db.db.bins.keys())}")
+        print(f"   - Available bins: {list(db.bins.keys())}")
         return False
     except Exception as e:
         print(f"   ❌ Error looking up bin: {e}")
@@ -66,7 +71,7 @@ def test_bin_creation():
         print(f"   ✅ Bin found: {found_bin2.name}")
     except KeyError:
         print(f"   ❌ Bin not found!")
-        print(f"   - Available bins: {list(db.db.bins.keys())}")
+        print(f"   - Available bins: {list(db.bins.keys())}")
         return False
     except Exception as e:
         print(f"   ❌ Error looking up custom bin: {e}")
@@ -77,7 +82,7 @@ def test_bin_creation():
     # Test 5: List all bins
     print(f"\n5. Current bins in storage:")
     print(f"   Total bins: {db.count_bins()}")
-    for name in db.db.bins.keys():
+    for name in db.bins.keys():
         print(f"   - {name}")
     
     print("\n" + "=" * 60)

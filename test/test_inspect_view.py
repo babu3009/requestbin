@@ -4,6 +4,7 @@ Test script for the new split-panel inspect view.
 Sends various types of requests to demonstrate the new UI features.
 """
 
+import _setup  # noqa: F401
 import requests
 import json
 import time

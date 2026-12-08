@@ -7,6 +7,11 @@ Checks configuration, database connectivity, and authentication
 import os
 import sys
 
+# Run from any folder, on any console
+PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, PROJECT)
+sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
 print("=" * 70)
 print("REQUESTBIN DIAGNOSTIC TOOL")
 print("=" * 70)
@@ -59,18 +64,19 @@ except Exception as e:
     print(f"  ❌ Error loading config: {e}")
     import traceback
     traceback.print_exc()
+    sys.exit(1)
 
 # Check 3: Test Storage Backend
 print("\n💾 STORAGE BACKEND TEST:")
 print("-" * 70)
 try:
     from requestbin import db
-    print(f"  Backend Type:           {type(db.db).__name__}")
-    print(f"  Backend Module:         {type(db.db).__module__}")
+    print(f"  Backend Type:           {type(db).__name__}")
+    print(f"  Backend Module:         {type(db).__module__}")
     
     # Test bin creation
     print("\n  Testing bin operations...")
-    test_bin = db.create_bin(private=False, custom_name="diagnostic_test")
+    test_bin = db.create_bin()  # expires like any other bin
     print(f"    ✅ Create bin:         {test_bin.name}")
     
     # Test bin lookup
@@ -138,6 +144,7 @@ if 'postgresql' in config.STORAGE_BACKEND.lower():
             'port': config.POSTGRES_PORT,
             'database': config.POSTGRES_DB,
             'user': config.POSTGRES_USER,
+            'sslmode': config.POSTGRES_SSLMODE,
         }
         
         if config.POSTGRES_PASSWORD:
@@ -167,7 +174,7 @@ if 'postgresql' in config.STORAGE_BACKEND.lower():
             print(f"  ✅ Schema '{config.POSTGRES_SCHEMA}' exists")
         else:
             print(f"  ⚠️  Schema '{config.POSTGRES_SCHEMA}' does NOT exist!")
-            print(f"     Run: psql -d {config.POSTGRES_DB} -f schema.sql")
+            print(f"     Run: psql -d {config.POSTGRES_DB} -f scripts/database/schema.sql")
         
         # Check if tables exist
         cursor.execute("""
@@ -188,7 +195,7 @@ if 'postgresql' in config.STORAGE_BACKEND.lower():
                 print(f"     - {table[0]:20} ({count} rows)")
         else:
             print(f"  ⚠️  No tables found in schema '{config.POSTGRES_SCHEMA}'!")
-            print(f"     Run: psql -d {config.POSTGRES_DB} -f schema.sql")
+            print(f"     Run: psql -d {config.POSTGRES_DB} -f scripts/database/schema.sql")
         
         cursor.close()
         conn.close()
@@ -201,13 +208,12 @@ if 'postgresql' in config.STORAGE_BACKEND.lower():
         print(f"     1. Is PostgreSQL running? (pg_ctl status)")
         print(f"     2. Does the database exist? (createdb {config.POSTGRES_DB})")
         print(f"     3. Are credentials correct?")
-        print(f"     4. Is the schema initialized? (psql -d {config.POSTGRES_DB} -f schema.sql)")
+        print(f"     4. Is the schema initialized? (psql -d {config.POSTGRES_DB} -f scripts/database/schema.sql)")
 
 # Summary
 print("\n" + "=" * 70)
 print("DIAGNOSTIC COMPLETE")
 print("=" * 70)
 print("\n💡 To run the application:")
-print("   With Memory backend:     .\\run-local-memory.ps1")
-print("   With PostgreSQL backend: .\\run-local-postgres.ps1")
+print("   python web.py")
 print("\n")

@@ -4,6 +4,7 @@ WebSocket functionality tests for RequestBin Enterprise
 Tests real-time bin update notifications via Socket.IO
 """
 
+import _setup  # noqa: F401
 import os
 import sys
 import time

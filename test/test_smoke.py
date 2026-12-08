@@ -3,6 +3,7 @@
 Quick smoke test - verifies basic functionality
 """
 
+import _setup  # noqa: F401
 import os
 os.environ['REALM'] = 'local'
 os.environ['STORAGE_BACKEND'] = 'requestbin.storage.memory.MemoryStorage'

@@ -4,6 +4,7 @@ Test script to verify SAP BTP Redis connection
 Run this to test your Redis configuration before deployment
 """
 
+import _setup  # noqa: F401
 import os
 import json
 import sys

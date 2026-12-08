@@ -4,6 +4,7 @@ Test the full bin creation workflow as it happens via the web interface
 Tests bin creation, request handling, and WebSocket integration
 """
 
+import _setup  # noqa: F401
 import os
 os.environ['REALM'] = 'local'
 os.environ['STORAGE_BACKEND'] = 'requestbin.storage.memory.MemoryStorage'

@@ -4,6 +4,7 @@ Test script to verify PostgreSQL storage configuration.
 This is a sample file. You can run it to test your local or BTP setup.
 """
 
+import _setup  # noqa: F401
 import os
 import json
 import sys

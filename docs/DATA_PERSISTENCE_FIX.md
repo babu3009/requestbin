@@ -1,88 +1,25 @@
-# Data Persistence Fix
+# Data retention
 
-## Issue
-Data was being cleared whenever the application restarted, even though PostgreSQL was configured. The bins and requests were not persisting across app restarts.
+## What survives a restart
 
-## Root Cause
-The issue was in `requestbin/config.py`. The configuration was set up so that:
+| Backend | Bins and requests | User accounts |
+|---|---|---|
+| Memory | Lost | Lost |
+| Redis | Kept | **Lost**: accounts are held in memory |
+| PostgreSQL | Kept | Kept |
 
-1. **Default behavior** (line 18): `STORAGE_BACKEND = "requestbin.storage.memory.MemoryStorage"`
-   - This uses in-memory storage which clears on restart
+Use PostgreSQL on any system where people register accounts. The default is memory.
 
-2. **PostgreSQL configuration** was only loaded when `REALM == 'prod'` (line 113+)
-   - When running locally with `REALM=local`, the PostgreSQL settings were ignored
-   - The app was using MemoryStorage even though `run-postgres.bat` set the environment variable
+## When data is deleted
 
-## Solution
-Modified `requestbin/config.py` to:
+- **Bins** expire 96 hours after they are created, along with their requests. New requests do not extend this. Change it with `BIN_TTL`.
+- **Requests** are removed, oldest first, when a bin has more than `MAX_REQUESTS`.
+- **Accounts** are kept until an admin removes them. With PostgreSQL, a removed user's bins stay until they expire.
 
-1. **Load STORAGE_BACKEND from environment variable first** (line 18):
-   ```python
-   STORAGE_BACKEND = os.environ.get('STORAGE_BACKEND', "requestbin.storage.memory.MemoryStorage")
-   ```
+Switching backends does not move data.
 
-2. **Load PostgreSQL configuration regardless of REALM** (after line 110):
-   ```python
-   # Load PostgreSQL configuration from environment (works for both local and prod)
-   if STORAGE_BACKEND == "requestbin.storage.postgresql.PostgreSQLStorage":
-       # Try VCAP_SERVICES first, then fall back to environment variables
-       vcap_postgres_config = get_postgres_config_from_vcap()
-       
-       if vcap_postgres_config:
-           # Use SAP BTP PostgreSQL service
-           POSTGRES_HOST = vcap_postgres_config['host']
-           # ... etc
-       else:
-           # Fallback to environment variables
-           POSTGRES_HOST = os.environ.get('POSTGRES_HOST', POSTGRES_HOST)
-           # ... etc
-   ```
+## Check which backend is in use
 
-3. **Simplified the prod section** to avoid duplicate configuration logic
+Look at `STORAGE_BACKEND` in your environment or `.env` file. If it is not set, the app uses memory.
 
-## Benefits
-- ✅ Data now persists across app restarts when using PostgreSQL backend
-- ✅ Works in both local (`REALM=local`) and production (`REALM=prod`) environments
-- ✅ Environment variable `STORAGE_BACKEND` is respected regardless of REALM
-- ✅ Bins are stored with TTL of 96 hours (4 days) as configured in `BIN_TTL`
-- ✅ Automatic cleanup of expired bins via PostgreSQL queries
-
-## Data Retention Details
-- **Bin TTL**: 96 hours (4 days) - configured in `config.py` as `BIN_TTL = 96*3600`
-- **Storage location**: PostgreSQL database tables:
-  - `bins` table: Stores bin metadata with `expires_at` timestamp
-  - `requests` table: Stores serialized request data linked to bins
-- **Cleanup**: Expired bins are automatically deleted when `lookup_bin()` is called
-- **Max requests per bin**: 200 (configurable via `MAX_REQUESTS` environment variable)
-
-## Testing
-To verify data persistence:
-
-1. **Create a bin and send requests**:
-   ```bash
-   # Run the test script
-   python test_inspect_view.py
-   ```
-
-2. **Restart the application**:
-   ```bash
-   # Stop with Ctrl+C, then restart
-   .\run-postgres.bat
-   ```
-
-3. **Verify data is still there**:
-   - Open: http://localhost:4000/YOUR_BIN_ID?inspect
-   - All requests should still be visible
-   - Data will persist until bin expires (96 hours from creation)
-
-## Files Modified
-- `requestbin/config.py` - Fixed storage backend configuration loading
-
-## Configuration
-The `run-postgres.bat` file sets the correct environment variables:
-- `STORAGE_BACKEND=requestbin.storage.postgresql.PostgreSQLStorage`
-- `POSTGRES_HOST=localhost`
-- `POSTGRES_PORT=55234`
-- `POSTGRES_DB=your-postgres-db`
-- `POSTGRES_SCHEMA=requestbin_app`
-- `REALM=local` (for local development with debug mode)
+If data disappears on restart although you expect PostgreSQL, check that a variable in your shell is not overriding `.env`.

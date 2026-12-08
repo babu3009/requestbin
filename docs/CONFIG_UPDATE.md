@@ -1,84 +1,86 @@
-# ✅ Configuration Updated!
+# Configuration reference
 
-## 🔧 Local Development Now Matches Production
+RequestBin reads its settings from environment variables. For local runs you can put them in a `.env` file in the project folder:
 
-Your local development environment has been updated to use the **exact same credentials** as your production SAP BTP deployment.
-
-### 🔑 Admin Credentials (Local & Production):
-
-**Email:** `admin@requestbin.cfapps.eu10-004.hana.ondemand.com`  
-**Password:** `your-admin-password`
-
-### ⚙️ Configuration Details:
-
-All local startup scripts now use:
-
-- ✅ **ADMIN_EMAIL:** admin@requestbin.cfapps.eu10-004.hana.ondemand.com
-- ✅ **ADMIN_PASSWORD:** your-admin-password
-- ✅ **AUTO_APPROVE_DOMAINS:** tarento.com,ivolve.ai
-- ✅ **FLASK_SESSION_SECRET_KEY:** your-secret-key
-
-### 📝 Updated Files:
-
-1. **run-postgres.bat** - Batch file for PostgreSQL backend
-2. **run-local-postgres.ps1** - PowerShell script for PostgreSQL backend  
-3. **run-local-memory.ps1** - PowerShell script for memory backend
-
-### 🚀 How to Use:
-
-**Option 1: Restart the application (if currently running)**
-
-1. Press `Ctrl+C` to stop current app
-2. Run: `.\run-postgres.bat`
-3. Login with: `admin@requestbin.cfapps.eu10-004.hana.ondemand.com`
-
-**Option 2: Fresh start**
-
-```powershell
-.\run-postgres.bat
+```bash
+cp .env.sample .env
 ```
 
-Then open http://localhost:4000 and login with the new email.
+Variables set in the environment override `.env`. Never commit `.env`; git ignores it. Use different passwords and keys for local and live systems.
 
-### 💡 Benefits:
+## Core
 
-**Consistency:**
-- Local development uses same credentials as production
-- No confusion switching between environments
-- Easier testing before deployment
+| Variable | Default | Purpose |
+|---|---|---|
+| `REALM` | `local` | Set to `prod` on live systems. Any other value turns on debug mode, which is unsafe on a public server |
+| `PORT` | `3200` | Port to listen on. The Docker image uses `8000` |
+| `FLASK_SESSION_SECRET_KEY` | A public built-in key | Signs login sessions. **Always set this on live systems** |
+| `STORAGE_BACKEND` | `memory` | `memory`, `redis` or `postgresql`, or a full class path |
 
-**Security:**
-- Same session key locally and in production
-- Consistent authentication configuration
-- Same auto-approve domain rules
+Generate a session key:
 
-### ⚠️ Important Notes:
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+```
 
-1. **Database is separate:** Local PostgreSQL database is still on `localhost:55234`, production uses SAP BTP PostgreSQL service
+Changing the key logs everyone out and makes existing private bins unviewable.
 
-2. **Admin user email changed:** The admin user is now:
-   - **OLD:** admin@requestbin.local
-   - **NEW:** admin@requestbin.cfapps.eu10-004.hana.ondemand.com
+## Bins
 
-3. **Auto-approve domains:** Users with `@tarento.com` or `@ivolve.ai` emails are automatically approved after email verification
+| Variable | Default | Purpose |
+|---|---|---|
+| `MAX_REQUESTS` | `100` | Requests kept per bin; the sample files use `200` |
+| `BIN_TTL` | `345600` (96 hours) | How long a bin lasts, in seconds |
+| `MAX_RAW_SIZE` | `10240` | Characters of the raw body shown per request |
 
-### 🎯 What's Next:
+## Accounts
 
-1. **Test locally:**
-   - Start app: `.\run-postgres.bat`
-   - Login with new admin email
-   - Create bins and test functionality
+| Variable | Default | Purpose |
+|---|---|---|
+| `ADMIN_EMAIL` | `admin@requestbin.local` | Admin account, created at startup if it does not exist |
+| `ADMIN_PASSWORD` | `admin123` | Password for a newly created admin account |
+| `AUTO_APPROVE_DOMAINS` | `tarento.com,ivolve.ai` | Email domains that skip admin approval, separated by commas |
 
-2. **Deploy to SAP BTP when ready:**
-   ```powershell
-   cf push -f manifest-postgresql.yml
-   ```
+With PostgreSQL, changing `ADMIN_PASSWORD` later does not change an existing admin's password. See [Password management](PASSWORD_MANAGEMENT.md).
 
-3. **Remember to:**
-   - Update SMTP credentials in manifest before deployment
-   - Run schema.sql on production PostgreSQL
-   - Test in production environment
+## Email
 
----
+| Variable | Default | Purpose |
+|---|---|---|
+| `SMTP_HOST` | None | Mail server |
+| `SMTP_PORT` | `587` | Mail server port |
+| `SMTP_USER` | None | User name |
+| `SMTP_PASSWORD` | None | Password |
+| `SMTP_USE_TLS` | `true` | Use TLS |
+| `SMTP_FROM_EMAIL` | `SMTP_USER` | Sender address |
 
-**Your local and production configurations are now synchronized! 🎉**
+Without a host, user and password, codes are written to the app's log instead of emailed.
+
+## PostgreSQL
+
+| Variable | Default |
+|---|---|
+| `POSTGRES_HOST` | `localhost` |
+| `POSTGRES_PORT` | `5432` |
+| `POSTGRES_DB` | `requestbin` |
+| `POSTGRES_USER` | `postgres` |
+| `POSTGRES_PASSWORD` | Empty |
+| `POSTGRES_SCHEMA` | `requestbin_app` |
+| `POSTGRES_SSLMODE` | `prefer` |
+
+On Cloud Foundry, connection details come from the bound service instead.
+
+## Redis
+
+| Variable | Example |
+|---|---|
+| `REDIS_URL` | `redis://localhost:6379`, or `rediss://` for TLS |
+
+On Cloud Foundry, connection details come from the bound service instead.
+
+## Cross-origin requests
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `ENABLE_CORS` | Off | Set to `true` to add CORS headers to all pages |
+| `CORS_ORIGINS` | `*` | Allowed origins when CORS is on |
