@@ -1,377 +1,167 @@
 {% extends "layout.html" %}
-{% block title %}RequestBin Enterprise - {{bin.name}}{% endblock %}
-{% block icon %}<link rel="shortcut icon" href="{{bin.favicon_uri}}" />{% endblock %}
-
-{% block sidebar %}{% endblock %}
-
-{% block binurl %}{% endblock %}
-
+{% from "_macros.html" import swatch %}
+{% block title %}{{ bin.name }} - RequestBin Enterprise{% endblock %}
+{% block icon %}<link rel="shortcut icon" href="{{ bin.favicon_uri }}">{% endblock %}
+{% block body_class %}inspector-page{% endblock %}
+{% block footer %}{% endblock %}
 {% block head %}
-<script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
-<script>
-var socket = null;
-var binName = '{{bin.name}}';
-var hasRequests = {% if bin.requests %}true{% else %}false{% endif %};
-
-// Initialize Socket.IO connection
-function initWebSocket() {
-    socket = io({
-        transports: ['websocket', 'polling']
-    });
-    
-    socket.on('connect', function() {
-        console.log('WebSocket connected');
-        // Join room for this specific bin
-        socket.emit('join', {bin_name: binName});
-    });
-    
-    socket.on('disconnect', function() {
-        console.log('WebSocket disconnected');
-    });
-    
-    socket.on('bin_updated', function(data) {
-        console.log('Bin updated:', data);
-        if (data.bin_name === binName) {
-            // If we had no requests and now we have some, reload the page
-            if (!hasRequests && data.request_count > 0) {
-                window.location.reload();
-            } else if (hasRequests) {
-                // Auto-refresh the table if we already have requests
-                window.location.reload();
-            }
-        }
-    });
-}
-
-// Initialize on page load
-document.addEventListener('DOMContentLoaded', function() {
-    initWebSocket();
-});
-
-// Clean up on page unload
-window.addEventListener('beforeunload', function() {
-    if (socket) {
-        socket.disconnect();
-    }
-});
-</script>
+<script>window.binName = {{ bin.name|tojson }};</script>
+<script src="https://cdn.socket.io/4.5.4/socket.io.min.js" defer></script>
 {% endblock %}
+
+{% macro type_label(ct) %}
+{%- if not ct %}-
+{%- elif 'multipart/form-data' in ct %}form-data
+{%- elif 'application/x-www-form-urlencoded' in ct %}form-urlencoded
+{%- elif 'json' in ct %}json
+{%- elif 'application/xml' in ct or 'text/xml' in ct %}xml
+{%- elif 'text/' in ct %}text
+{%- elif 'image/' in ct or 'application/octet-stream' in ct %}binary
+{%- else %}raw{% endif -%}
+{% endmacro %}
+
+{% macro copy_btn(target) %}<button type="button" class="btn btn-quiet btn-small" data-copy="{{ target }}"><i class="icon-copy" aria-hidden="true"></i> Copy</button>{% endmacro %}
+
+{% macro pairs(title, items) %}
+<section class="detail-section">
+  <div class="detail-section-head"><h2>{{ title }} <span>{{ items|length }}</span></h2></div>
+  <div class="detail-table">
+    {% for k, v in items %}
+    <div class="detail-row"><div class="detail-key">{{ k }}</div><div class="detail-value">{% if v %}{{ v }}{% else %}<em class="muted">(no value)</em>{% endif %}</div></div>
+    {% endfor %}
+  </div>
+</section>
+{% endmacro %}
 
 {% block content %}
-    {% if bin.requests %}
-      <!-- Bin URL Bar -->
-      <div class="bin-url-bar">
-        <div class="bin-url-content">
-          <a href="/{{bin.name}}?inspect" class="bin-color-indicator">
-            <i class="icon-circle" style="color: rgb{{bin.color}}; font-size: 20px;"></i>
-          </a>
-          <label style="margin: 0 10px 0 5px; font-weight: bold; color: #555;">Bin URL:</label>
-          <input type="text" id="bin-url-input" class="bin-url-input-field" value="{{base_url}}/{{bin.name}}" onclick="this.select()" readonly />
-          <button class="btn btn-small btn-primary" onclick="copyBinUrl()" title="Copy to clipboard" style="margin-left: 8px;">
-            <i class="icon-copy"></i> Copy
-          </button>
-          {% if bin.private %}
-          <span style="margin-left: 10px; color: #999;">
-            <i class="icon-lock"></i> Private
-          </span>
-          {% endif %}
+{% if recent %}
+<nav class="bin-rail" aria-label="Your bins">
+  <div class="rail-head">Bins <a class="btn btn-quiet btn-small" href="/"><i class="icon-plus" aria-hidden="true"></i> New</a></div>
+  <ul>
+    {% for b in recent %}
+    <li><a href="/{{ b.name }}?inspect" {% if b.name == bin.name %}aria-current="page"{% endif %}>{{ swatch(b) }}<span class="name" title="{{ b.name }}">{{ b.name }}</span>{% if b.private %}<i class="icon-lock" title="Private"></i>{% endif %}<span class="count">{{ b.request_count }}</span></a></li>
+    {% endfor %}
+  </ul>
+</nav>
+{% endif %}
+
+<div class="inspector" style="--bin: rgb({{ bin.color|join(',') }})">
+{% if bin.requests %}
+  <div class="bin-url-bar">
+    <div class="bin-url-content">
+      <span class="bin-color-indicator">{{ swatch(bin) }}</span>
+      <input type="text" id="bin-url-input" class="bin-url-input-field" aria-label="Bin URL" value="{{ base_url }}/{{ bin.name }}" onclick="this.select()" readonly>
+      <button type="button" class="btn btn-primary btn-small" onclick="copyBinUrl()"><i class="icon-copy" aria-hidden="true"></i> Copy URL</button>
+      {% if bin.private %}<span class="muted private-label"><i class="icon-lock" title="Private"></i> <span>Private</span></span>{% endif %}
+      <span class="live" role="status"><span>Connecting</span></span>
+    </div>
+  </div>
+
+  <div class="split-view-container">
+    <div class="request-list-panel">
+      <div class="request-list-header">
+        <div class="list-header-title">
+          <h1>Requests <span id="request-count">{{ bin.requests|length }}</span></h1>
+          <input type="search" id="request-filter" placeholder="Search requests" aria-label="Search requests">
+          <button type="button" class="btn btn-quiet btn-small refresh-btn" onclick="refreshRequests()" title="Refresh" aria-label="Refresh"><i class="icon-refresh" aria-hidden="true"></i></button>
+        </div>
+        <div class="list-header-row" aria-hidden="true">
+          <div>#</div><div>Received (UTC)</div><div>Method</div><div>Type</div><div>Size</div><div>IP</div>
         </div>
       </div>
-
-      <div class="split-view-container">
-        <!-- Left Panel: Request List -->
-        <div class="request-list-panel">
-          <div class="request-list-header">
-            <div class="list-header-title">
-              <h4 style="margin: 0; display: inline-block;">Requests</h4>
-              <button class="btn btn-small btn-primary refresh-btn" onclick="refreshRequests()" title="Refresh table">
-                <i class="icon-refresh"></i> Refresh
-              </button>
-            </div>
-            <div class="list-header-row">
-              <div class="col-id">#</div>
-              <div class="col-datetime">Date & Time</div>
-              <div class="col-method">Method</div>
-              <div class="col-type">Type</div>
-              <div class="col-size">Size</div>
-              <div class="col-ip">IP</div>
-            </div>
-          </div>
-          <div class="request-list-body">
-            {% for request in bin.requests %}
-              <div class="request-list-item {% if loop.first %}active{% endif %}" 
-                   id="list-item-{{request.id}}" 
-                   onclick="showRequestDetail('{{request.id}}')">
-                <div class="col-id">{{loop.index}}</div>
-                <div class="col-datetime">
-                  <div class="datetime-value">{{request.time|format_datetime}}</div>
-                  <div class="timezone-value">{{request.time|format_timezone}}</div>
-                </div>
-                <div class="col-method">
-                  <span class="method-badge method-{{request.method}}">{{request.method}}</span>
-                </div>
-                <div class="col-type">
-                  {% if request.content_type %}
-                    {% if 'multipart/form-data' in request.content_type %}
-                      <span class="type-badge">form-data</span>
-                    {% elif 'application/x-www-form-urlencoded' in request.content_type %}
-                      <span class="type-badge">form-urlencoded</span>
-                    {% elif 'application/json' in request.content_type %}
-                      <span class="type-badge">json</span>
-                    {% elif 'application/xml' in request.content_type or 'text/xml' in request.content_type %}
-                      <span class="type-badge">xml</span>
-                    {% elif 'text/' in request.content_type %}
-                      <span class="type-badge">text</span>
-                    {% elif 'image/' in request.content_type or 'application/octet-stream' in request.content_type %}
-                      <span class="type-badge">binary</span>
-                    {% else %}
-                      <span class="type-badge">raw</span>
-                    {% endif %}
-                  {% else %}
-                    <span class="type-badge type-empty">-</span>
-                  {% endif %}
-                </div>
-                <div class="col-size">{{request.content_length|friendly_size}}</div>
-                <div class="col-ip">{{request.remote_addr}}</div>
-              </div>
-            {% endfor %}
-          </div>
+      <div class="empty" id="no-matches" hidden>No requests match your search.</div>
+      <div class="request-list-body" role="listbox" aria-label="Requests">
+        {% for request in bin.requests %}
+        <div class="request-list-item" id="list-item-{{ request.id }}" data-id="{{ request.id }}" role="option" aria-selected="false" tabindex="-1">
+          <div class="col-id">{{ loop.revindex }}</div>
+          <div class="col-datetime">{{ request.time|format_datetime }} <span class="timezone-value">{{ request.time|format_timezone }}</span></div>
+          <div class="col-method"><span class="method-badge method-{{ request.method }}">{{ request.method }}</span></div>
+          <div class="col-type" title="{{ request.content_type }}">{{ type_label(request.content_type) }}</div>
+          <div class="col-size">{{ request.content_length|friendly_size }}</div>
+          <div class="col-ip" title="{{ request.remote_addr }}">{{ request.remote_addr }}</div>
         </div>
-
-        <!-- Right Panel: Request Details -->
-        <div class="request-detail-panel">
-          {% for request in bin.requests %}
-            <div class="request-detail-content {% if loop.first %}active{% endif %}" id="detail-content-{{request.id}}">
-              <div class="detail-header">
-                <h4>Request #{{loop.index}} Details</h4>
-                <div class="detail-header-info">
-                  <span class="method-badge method-{{request.method}}">{{request.method}}</span>
-                  <span class="detail-path">{{request.path}}{{request.query_string|to_qs}}</span>
-                </div>
-                <div class="detail-meta">
-                  <div class="meta-item">
-                    <i class="icon-time"></i> {{request.time|format_datetime}} {{request.time|format_timezone}}
-                  </div>
-                  <div class="meta-item">
-                    <i class="icon-globe"></i> {{request.remote_addr}}
-                  </div>
-                  <div class="meta-item">
-                    <i class="icon-cloud-upload"></i> {{request.content_length|friendly_size}}
-                  </div>
-                </div>
-              </div>
-
-              <div class="detail-body">
-                <div class="detail-section">
-                  <h5>HEADERS</h5>
-                  <div class="detail-table">
-                    {% if request.headers %}
-                      {% for header in request.headers.items() %}
-                        <div class="detail-row">
-                          <div class="detail-key">{{header.0}}</div>
-                          <div class="detail-value">{{header.1|escape}}</div>
-                        </div>
-                      {% endfor %}
-                    {% else %}
-                      <em>None</em>
-                    {% endif %}
-                  </div>
-                </div>
-
-                {% if request.query_string and not request.query_string is string %}
-                  <div class="detail-section">
-                    <h5>QUERY PARAMETERS</h5>
-                    <div class="detail-table">
-                      {% for k,v in request.query_string|dictsort: %}
-                        <div class="detail-row">
-                          <div class="detail-key">{{k}}</div>
-                          <div class="detail-value">{% if v %}{{v}}{% else %}<em>(no value)</em>{% endif %}</div>
-                        </div>
-                      {% endfor %}
-                    </div>
-                  </div>
-                {% endif %}
-
-                {% if request.form_data %}
-                  <div class="detail-section">
-                    <h5>FORM/POST PARAMETERS</h5>
-                    <div class="detail-table">
-                      {% for k,v in request.form_data %}
-                        <div class="detail-row">
-                          <div class="detail-key">{{k}}</div>
-                          <div class="detail-value">{{v}}</div>
-                        </div>
-                      {% endfor %}
-                    </div>
-                  </div>
-                {% endif %}
-
-                <div class="detail-section">
-                  <h5>RAW BODY</h5>
-                  <div class="detail-raw-body">
-                    <pre class="body prettyprint">{%if request.raw%}{{request.raw}}{%else%}<em>None</em>{%endif%}</pre>
-                  </div>
-                </div>
-
-                <div class="detail-section">
-                  <h5>CURL COMMAND</h5>
-                  <div class="curl-command-box">
-                    <pre class="curl-command">{{request.to_curl}}</pre>
-                    <button class="btn btn-small btn-primary" onclick="copyToClipboard('{{request.id}}')">
-                      <i class="icon-copy"></i> Copy to clipboard
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          {% endfor %}
-        </div>
-      </div>
-    {% else %}
-
-      <h4 class="text-center">Bin URL</h4>
-      <h2 class="text-center">
-        <input class="xxlarge input-xxlarge" id="bin-url-input-large" type="text" value="{{base_url}}/{{bin.name}}" onclick="this.select()" style="border-color: rgb{{bin.color}}; border-width: 3px;" readonly />
-        <button class="btn btn-primary" onclick="copyBinUrlLarge()" title="Copy to clipboard" style="margin-left: 10px; vertical-align: middle;">
-          <i class="icon-copy"></i> Copy URL
-        </button>
-      </h2>
-      <p class="text-center">{% if bin.private %}This is a private bin. Requests are only viewable from this computer.{% endif %}
-
-      <hr>
-      <div class="row-fluid">
-        <div class="span6 offset3">
-
-      <h4>Make a request to get started.</h4>
-
-      <h5>cURL</h5>
-      <pre>curl -X POST -d "fizz=buzz" {{base_url}}/{{bin.name}}</pre>
-
-      <h5>Python3 (with Requests)</h5>
-      <pre class="prettyprint">import requests, time
-r = requests.post('{{base_url}}/{{bin.name}}', data={"ts":time.time()})
-print(r.status_code)
-print(r.content)</pre>
-
-      <h5>Node.js (with request)</h5>
-      <pre class="prettyprint">var request = require('request');
-var url ='{{base_url}}/{{bin.name}}'
-request(url, function (error, response, body) {
-  if (!error) {
-    console.log(body);
-  }
-});</pre>
-
-      <h5>Ruby</h5>
-      <pre class="prettyprint">require 'open-uri'
-result = open('{{base_url}}/{{bin.name}}')
-result.lines { |f| f.each_line {|line| p line} }</pre>
-
-      <h5>C# / .NET</h5>
-      <pre class="prettyprint">using System;
-using System.Net.Http;
-using System.Threading.Tasks;
-
-namespace RequestBinExample
-{
-  class Program
-  {
-    static void Main(string[] args)
-    {
-      MakeRequest();
-    }
-
-    private static async Task MakeRequest()
-    {
-      var httpClient = new HttpClient();
-      var response = await httpClient.GetAsync(new Uri("{{base_url}}/{{bin.name}}"));
-      var body = await response.Content.ReadAsStringAsync();
-      Console.WriteLine(body);
-    }
-  }
-}</pre>
-
-      <h5>Java</h5>
-      <pre class="prettyprint">import org.apache.commons.httpclient.*;
-import org.apache.commons.httpclient.methods.*;
-import org.apache.commons.httpclient.params.HttpMethodParams;
-
-import java.io.*;
-
-public class RequestBinTutorial {
-  public static void main(String[] args) {
-    HttpClient client = new HttpClient();
-    GetMethod method = new GetMethod("{{base_url}}/{{bin.name}}");
-    try {
-      int statusCode = client.executeMethod(method);
-      byte[] responseBody = method.getResponseBody();
-      System.out.println(new String(responseBody));
-    } catch (Exception e) {
-      System.err.println("Fatal error: " + e.getMessage());
-      e.printStackTrace();
-    } finally {
-      method.releaseConnection();
-    }
-  }
-}</pre>
-
-      <h5>PHP</h5>
-      <pre class="prettyprint">&lt;?php
-    $result = file_get_contents('{{base_url}}/{{bin.name}}');
-    echo $result;
-?&gt;</pre>
-
-        </div>
-      </div>
-
-      <hr>
-
-      <div class="alert-message block-message info">
-        <h4>Limits</h4>
-        <p>This {% if bin.private %}<strong>private</strong>{% endif %}
-        bin will keep the last {{max_requests}} requests made to it and remain available for {{bin_ttl_hours}} hours after it was created.
-        However, data might be cleared at any time, so <strong>treat bins as highly ephemeral</strong>.</p>
-      </div>
-    {% endif %}
-{% endblock %}
-
-
-{% macro message_detail(request) %}
-<div id="request-detail-{{request.id}}" class="request-detail">
-    <div class="row-fluid">
-      <div class="span4">
-        <h5>FORM/POST PARAMETERS</h5>
-        {% for k,v in request.form_data %}
-          <p class="keypair"><strong>{{k}}:</strong> {{v}}</p>
-        {% else %}
-          <em>None</em>
         {% endfor %}
-
-        {% if request.query_string and not request.query_string is string %}
-          <h5>QUERYSTRING</h5>
-          {% for k,v in request.query_string|dictsort: %}
-            {% if not v %}
-              <p class="keypair"><strong>{{k}}</strong></p>
-            {% else %}
-              <p class="keypair"><strong>{{k}}:</strong> {{v}}</p>
-            {% endif %}
-          {% endfor %} 
-        {% endif %}
-      </div>
-      <div class="span8">
-        {% if request.headers %}
-          <h5>HEADERS</h5>
-            {% for header in request.headers.items() %}
-              <p class="keypair"><strong>{{header.0}}:</strong> {{header.1|escape}}</p>
-            {% endfor %}
-        {% endif %}
       </div>
     </div>
 
-    <h5>RAW BODY</h5>
-    <div class="request-body" data-id="{{ request.id }}">
-<pre class="body prettyprint">{%if request.raw%}{{request.raw}}{%else%}<em>None</em>{%endif%}</pre>
+    <div class="pane-resizer" role="separator" aria-orientation="vertical" aria-label="Resize request list" aria-valuemin="25" aria-valuemax="72" aria-valuenow="46" tabindex="0"></div>
 
+    <div class="request-detail-panel" role="region" aria-label="Request details" tabindex="0">
+      {% for request in bin.requests %}
+      <article class="request-detail-content" id="detail-content-{{ request.id }}" data-id="{{ request.id }}">
+        <div class="detail-header">
+          <button type="button" class="btn btn-small back-btn"><i class="icon-arrow-left" aria-hidden="true"></i> Requests</button>
+          <div class="detail-header-info">
+            <span class="method-badge method-{{ request.method }}">{{ request.method }}</span>
+            <span class="detail-path">{{ request.path }}{% if request.query_string is string %}{{ request.query_string }}{% else %}{{ request.query_string|to_qs }}{% endif %}</span>
+          </div>
+          <div class="detail-meta">
+            <span>{{ request.time|format_datetime }} {{ request.time|format_timezone }}</span>
+            <span>From {{ request.remote_addr }}</span>
+            <span>{{ request.content_length|friendly_size }}</span>
+          </div>
+        </div>
+
+        <section class="detail-section" data-copy-scope>
+          <div class="detail-section-head">
+            <h2>Body</h2>
+            <button type="button" class="btn btn-quiet btn-small" data-format hidden>Format JSON</button>
+            {% if request.raw %}{{ copy_btn('pre.body') }}{% endif %}
+          </div>
+          {% if request.raw %}<pre class="code body" tabindex="0" role="group" aria-label="Request body">
+{{ request.raw }}</pre>{% else %}<p class="muted">This request had no body.</p>{% endif %}
+        </section>
+
+        {% if request.query_string and request.query_string is not string %}{{ pairs('Query parameters', request.query_string|dictsort) }}{% endif %}
+        {% if request.form_data %}{{ pairs('Form parameters', request.form_data) }}{% endif %}
+        {% if request.headers %}{{ pairs('Headers', request.headers.items()|list) }}{% endif %}
+
+        <section class="detail-section" data-copy-scope>
+          <div class="detail-section-head"><h2>Replay with cURL</h2>{{ copy_btn('.curl-command') }}</div>
+          <pre class="code curl-command" tabindex="0" role="group" aria-label="cURL command">{{ request.to_curl }}</pre>
+        </section>
+      </article>
+      {% endfor %}
+    </div>
   </div>
+  <div class="sr-only" id="announce" aria-live="polite"></div>
+{% else %}
+  {% set url = base_url ~ '/' ~ bin.name %}
+  <div class="bin-empty">
+    <div class="bin-empty-inner">
+      <h1>Your bin is ready</h1>
+      <div class="big-url">
+        <input id="bin-url-input-large" type="text" aria-label="Bin URL" value="{{ url }}" onclick="this.select()" readonly>
+        <button type="button" class="btn btn-primary" onclick="copyBinUrlLarge()"><i class="icon-copy" aria-hidden="true"></i> Copy URL</button>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn" onclick="sendTestRequest(this)">Send a test request</button>
+        <span class="live" role="status"><span>Connecting</span></span>
+        <span class="muted">The first request opens here as soon as it arrives.</span>
+      </div>
+
+      {% set snippets = [
+        ('cURL', 'curl -X POST -d "fizz=buzz" ' ~ url),
+        ('PowerShell', 'Invoke-RestMethod -Method Post -Uri "' ~ url ~ '" -Body @{ fizz = "buzz" }'),
+        ('Python', 'import requests\n\nr = requests.post("' ~ url ~ '", json={"fizz": "buzz"})\nprint(r.status_code, r.text)'),
+        ('Node.js', 'const res = await fetch("' ~ url ~ '", {\n  method: "POST",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ fizz: "buzz" }),\n});\nconsole.log(res.status, await res.text());'),
+        ('C#', 'using System.Net.Http.Json;\n\nusing var http = new HttpClient();\nvar res = await http.PostAsJsonAsync("' ~ url ~ '", new { fizz = "buzz" });\nConsole.WriteLine(await res.Content.ReadAsStringAsync());'),
+        ('Java', 'import java.net.URI;\nimport java.net.http.*;\n\npublic class RequestBinExample {\n  public static void main(String[] args) throws Exception {\n    var request = HttpRequest.newBuilder(URI.create("' ~ url ~ '"))\n        .POST(HttpRequest.BodyPublishers.ofString("fizz=buzz"))\n        .build();\n    var response = HttpClient.newHttpClient()\n        .send(request, HttpResponse.BodyHandlers.ofString());\n    System.out.println(response.body());\n  }\n}'),
+        ('PHP', '<?php\n$result = file_get_contents("' ~ url ~ '");\necho $result;'),
+        ('Ruby', 'require "net/http"\n\nres = Net::HTTP.post_form(URI("' ~ url ~ '"), fizz: "buzz")\nputs res.body')
+      ] %}
+      <div class="tabs" role="tablist" aria-label="Example language">
+        {% for name, code in snippets %}<button type="button" role="tab" id="tab-{{ loop.index }}" aria-controls="panel-{{ loop.index }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ 0 if loop.first else -1 }}">{{ name }}</button>{% endfor %}
+      </div>
+      {% for name, code in snippets %}
+      <div class="tab-panel" role="tabpanel" id="panel-{{ loop.index }}" aria-labelledby="tab-{{ loop.index }}" data-copy-scope {% if not loop.first %}hidden{% endif %}>
+        <pre class="code" tabindex="0">{{ code }}</pre>
+        {{ copy_btn('pre') }}
+      </div>
+      {% endfor %}
+      <p class="bin-limits">This {% if bin.private %}private {% endif %}bin keeps its last {{ max_requests }} requests for {{ bin_ttl_hours }} hours. Data may be cleared sooner, so do not rely on it for storage.{% if bin.private %} Only this browser can view it.{% endif %}</p>
+    </div>
+  </div>
+{% endif %}
 </div>
-{% endmacro %}
+{% endblock %}

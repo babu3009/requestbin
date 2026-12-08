@@ -59,3 +59,7 @@ env/
 # Docker
 docker-compose.override.yml
 
+
+# Filled-in manifests hold passwords; commit the .sample files instead
+config/manifest.yml
+config/manifest-postgresql.yml

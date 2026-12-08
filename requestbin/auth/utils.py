@@ -157,10 +157,10 @@ RequestBin Team
         
         # Send email via SMTP
         if smtp_use_tls:
-            server = smtplib.SMTP(smtp_host, smtp_port)
+            server = smtplib.SMTP(smtp_host, smtp_port, timeout=15)
             server.starttls()
         else:
-            server = smtplib.SMTP_SSL(smtp_host, smtp_port)
+            server = smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15)
         
         server.login(smtp_user, smtp_password)
         server.send_message(msg)
@@ -171,6 +171,8 @@ RequestBin Team
         
     except Exception as e:
         logger.error(f"Failed to send OTP email to {user_email}: {str(e)}")
+        if config.REALM == 'prod':
+            return False  # never write working codes to production logs
         # In development, still show OTP in console even if email fails
         print(f"\n{'='*60}")
         print(f"EMAIL FAILED - OTP for {user_email}: {otp_code}")
@@ -250,10 +252,10 @@ RequestBin Team
         msg.attach(part2)
         
         if smtp_use_tls:
-            server = smtplib.SMTP(smtp_host, smtp_port)
+            server = smtplib.SMTP(smtp_host, smtp_port, timeout=15)
             server.starttls()
         else:
-            server = smtplib.SMTP_SSL(smtp_host, smtp_port)
+            server = smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15)
         
         server.login(smtp_user, smtp_password)
         server.send_message(msg)

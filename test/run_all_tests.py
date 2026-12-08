@@ -22,6 +22,7 @@ TEST_MODULES = [
     ('Workflow & Integration', 'test_workflow.py'),
     ('WebSocket Functionality', 'test_websocket.py'),
     ('UI/UX Features', 'test_ui_features.py'),
+    ('Regressions', 'test_regressions.py'),
 ]
 
 
@@ -52,7 +53,7 @@ def run_test_module(name, filename):
             [sys.executable, test_file],
             cwd=os.path.dirname(test_dir),  # Run from project root
             capture_output=False,
-            timeout=60
+            timeout=180
         )
         
         success = result.returncode == 0

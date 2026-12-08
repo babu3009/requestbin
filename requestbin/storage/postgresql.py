@@ -5,10 +5,10 @@ import pickle
 import traceback
 import json
 import psycopg2
-from psycopg2 import pool
 from psycopg2.extras import RealDictCursor
 
 from requestbin.models import Bin
+from requestbin.pg import CheckedConnectionPool
 
 from requestbin import config
 
@@ -25,7 +25,7 @@ class PostgreSQLStorage():
         """Initialize PostgreSQL connection pool"""
         try:
             # Try to get connection parameters from config
-            self.connection_pool = psycopg2.pool.ThreadedConnectionPool(
+            self.connection_pool = CheckedConnectionPool(
                 minconn=1,
                 maxconn=10,
                 host=config.POSTGRES_HOST,
@@ -69,7 +69,8 @@ class PostgreSQLStorage():
                     color_b INTEGER,
                     secret_key BYTEA,
                     favicon_uri TEXT,
-                    request_count INTEGER DEFAULT 0
+                    request_count INTEGER DEFAULT 0,
+                    owner_email VARCHAR(255) REFERENCES users(email) ON DELETE SET NULL
                 )
             """)
             
@@ -142,6 +143,7 @@ class PostgreSQLStorage():
 
     def create_bin(self, private=False, custom_name=None, owner_email=None) -> Bin:
         """Create a new bin"""
+        self._cleanup_expired_bins()
         bin = Bin(private, custom_name, owner_email)
         conn = None
         
@@ -176,6 +178,9 @@ class PostgreSQLStorage():
             cursor.close()
             
             return bin
+        except psycopg2.errors.UniqueViolation:
+            conn.rollback()
+            raise ValueError("A bin with this name already exists")
         except Exception as e:
             if conn:
                 conn.rollback()
@@ -197,14 +202,6 @@ class PostgreSQLStorage():
             conn = self._get_connection()
             cursor = conn.cursor()
             
-            # Get current request count for this bin
-            cursor.execute(
-                "SELECT request_count FROM bins WHERE name = %s",
-                (bin.name,)
-            )
-            result = cursor.fetchone()
-            current_count = result[0] if result else 0
-            
             # Serialize the Request model object (not the Flask request)
             # The Request object is at bin.requests[0] after bin.add()
             request_obj = bin.requests[0]
@@ -223,18 +220,19 @@ class PostgreSQLStorage():
                 WHERE name = %s
             """, (bin.name,))
             
-            # Keep only the last MAX_REQUESTS
+            # Keep only the last MAX_REQUESTS. Order by id: request_order stops
+            # increasing once a bin is full, so it cannot tell new from old.
             cursor.execute("""
                 DELETE FROM requests 
                 WHERE bin_name = %s 
-                AND request_order < (
-                    SELECT request_order 
-                    FROM requests 
-                    WHERE bin_name = %s 
-                    ORDER BY request_order DESC 
+                AND id <= (
+                    SELECT id
+                    FROM requests
+                    WHERE bin_name = %s
+                    ORDER BY id DESC
                     LIMIT 1 OFFSET %s
                 )
-            """, (bin.name, bin.name, config.MAX_REQUESTS - 1))
+            """, (bin.name, bin.name, config.MAX_REQUESTS))
             
             # Update global request counter
             cursor.execute("""
@@ -294,7 +292,7 @@ class PostgreSQLStorage():
                 SELECT request_data
                 FROM requests
                 WHERE bin_name = %s
-                ORDER BY request_order DESC
+                ORDER BY id DESC
                 LIMIT %s
             """, (name, config.MAX_REQUESTS))
             
@@ -307,9 +305,9 @@ class PostgreSQLStorage():
         except KeyError:
             raise
         except Exception as e:
+            # Not a missing bin: let the sender see a server error and retry
             print(f"Error looking up bin: {e}")
-            traceback.print_exc()
-            raise KeyError("Bin not found")
+            raise
         finally:
             if conn:
                 self._put_connection(conn)
@@ -329,7 +327,8 @@ class PostgreSQLStorage():
             # Get all bins for this owner that haven't expired
             cursor.execute("""
                 SELECT name, created_at, private, color_r, color_g, color_b,
-                       secret_key, favicon_uri, owner_email
+                       secret_key, favicon_uri, owner_email,
+                       (SELECT COUNT(*) FROM requests r WHERE r.bin_name = bins.name) AS stored_requests
                 FROM bins
                 WHERE owner_email = %s AND expires_at > NOW()
                 ORDER BY created_at DESC
@@ -348,18 +347,9 @@ class PostgreSQLStorage():
                 bin.favicon_uri = bin_data['favicon_uri']
                 bin.owner_email = bin_data['owner_email']
                 
-                # Get requests for this bin (limit to recent ones for performance)
-                cursor.execute("""
-                    SELECT request_data
-                    FROM requests
-                    WHERE bin_name = %s
-                    ORDER BY request_order DESC
-                    LIMIT %s
-                """, (bin.name, config.MAX_REQUESTS))
-                
-                requests = cursor.fetchall()
-                bin.requests = [pickle.loads(bytes(r['request_data'])) for r in requests]
-                
+                # Lists only show the count, so do not load the requests themselves
+                bin._request_count = min(bin_data['stored_requests'], config.MAX_REQUESTS)
+
                 bins.append(bin)
             
             cursor.close()
@@ -420,7 +410,7 @@ class PostgreSQLStorage():
             """)
             result = cursor.fetchone()
             cursor.close()
-            return result[0] if result and result[0] else 0
+            return float(result[0]) if result and result[0] else 0
         except Exception as e:
             print(f"Error calculating average request size: {e}")
             return 0

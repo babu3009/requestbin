@@ -4,6 +4,7 @@ import time
 import datetime
 import os
 import re
+import shlex
 
 import msgpack
 
@@ -15,6 +16,8 @@ from requestbin import config
 
 class Bin(object):
     max_requests = config.MAX_REQUESTS
+    # Set when a bin is listed without loading its requests
+    _request_count = None
 
     def __init__(self, private=False, custom_name=None, owner_email=None):
         self.created = time.time()
@@ -54,7 +57,7 @@ class Bin(object):
 
     @property
     def request_count(self):
-        return len(self.requests)
+        return len(self.requests) if self._request_count is None else self._request_count
 
     def add(self, request):
         self.requests.insert(0, Request(request))
@@ -82,15 +85,17 @@ class Request(object):
             self.query_string = input.args.to_dict(flat=True)
             self.form_data = []
 
-            for k in input.form:
-                self.form_data.append([k, input.values[k]])
+            for k, values in input.form.lists():
+                for value in values:
+                    self.form_data.append([k, value])
 
             self.body = input.data
             self.path = input.path
             self.content_type = self.headers.get("Content-Type", "")
 
-            self.raw = self.as_string(input.environ.get('raw'))
-            self.content_length = len(self.raw)
+            raw_bytes = input.environ.get('raw') or b''
+            self.raw = self.as_string(raw_bytes)
+            self.content_length = len(raw_bytes)
 
             # for header in self.ignore_headers:
             #     self.raw = re.sub(r'{}: [^\n]+\n'.format(header), 
@@ -123,17 +128,14 @@ class Request(object):
 
     @property
     def to_curl(self):
-        curl_command = f"curl -X {self.method} '{self.url}'"
-        curl_headers = "\\\n".join([
-            f"  -H '{header}: {value}'"
-            for header, value in self.headers.items()
-            if header.lower() not in ['host', 'content-length']
-        ])
-        if curl_headers:
-            curl_command += f"\\\n{curl_headers}"
+        # Everything here came from the sender, so quote it for the shell
+        parts = [f"curl -X {shlex.quote(self.method)} {shlex.quote(self.url)}"]
+        for header, value in self.headers.items():
+            if header.lower() not in ['host', 'content-length', 'transfer-encoding']:
+                parts.append("-H " + shlex.quote(f"{header}: {value}"))
         if self.raw:
-            curl_command += f"\\\n  -d '{self.raw}'"
-        return curl_command
+            parts.append("--data-raw " + shlex.quote(self.raw))
+        return " \\\n  ".join(parts)
 
     @property
     def created(self):

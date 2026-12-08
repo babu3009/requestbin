@@ -9,7 +9,8 @@ from wtforms.validators import DataRequired, Email, EqualTo, ValidationError, Le
 
 class LoginForm(FlaskForm):
     """User login form"""
-    email = StringField('Email', validators=[DataRequired(), Email()])
+    # No Email() check: it refuses addresses such as the default admin@requestbin.local
+    email = StringField('Email', validators=[DataRequired()])
     password = PasswordField('Password', validators=[DataRequired()])
     remember_me = BooleanField('Remember Me')
     submit = SubmitField('Login')
@@ -18,7 +19,7 @@ class LoginForm(FlaskForm):
 class RegistrationForm(FlaskForm):
     """User registration form"""
     email = StringField('Email', validators=[DataRequired(), Email()])
-    password = PasswordField('Password', validators=[DataRequired()])
+    password = PasswordField('Password', validators=[DataRequired(), Length(min=8, message='Password must be at least 8 characters long')])
     password2 = PasswordField(
         'Confirm Password', 
         validators=[DataRequired(), EqualTo('password', message='Passwords must match')]

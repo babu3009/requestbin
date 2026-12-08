@@ -1,92 +1,8 @@
 {% extends "layout.html" %}
 {% block title %}About - RequestBin Enterprise{% endblock %}
-{% block head %}
-    <style type="text/css">
-      .about-content { 
-        font-size: 14px; 
-        line-height: 1.6;
-        max-width: 900px;
-        margin: 0 auto;
-      }
-      .about-content h1 { 
-        font-size: 32px; 
-        margin-bottom: 20px;
-        color: #333;
-      }
-      .about-content h2 { 
-        font-size: 24px; 
-        margin-top: 30px;
-        margin-bottom: 15px;
-        color: #444;
-        border-bottom: 2px solid #eee;
-        padding-bottom: 8px;
-      }
-      .about-content h3 { 
-        font-size: 20px; 
-        margin-top: 25px;
-        margin-bottom: 12px;
-        color: #555;
-      }
-      .about-content h4 { 
-        font-size: 18px; 
-        margin-top: 20px;
-        margin-bottom: 10px;
-        color: #666;
-      }
-      .about-content ul, .about-content ol {
-        margin-left: 20px;
-        margin-bottom: 15px;
-      }
-      .about-content li {
-        margin-bottom: 8px;
-      }
-      .about-content code {
-        background: #f4f4f4;
-        padding: 2px 6px;
-        border-radius: 3px;
-        font-family: 'Courier New', monospace;
-        font-size: 13px;
-      }
-      .about-content pre {
-        background: #f8f8f8;
-        padding: 15px;
-        border-radius: 5px;
-        border: 1px solid #ddd;
-        overflow-x: auto;
-        margin: 15px 0;
-      }
-      .about-content pre code {
-        background: none;
-        padding: 0;
-      }
-      .about-content .feature-list {
-        list-style-type: none;
-        padding-left: 0;
-      }
-      .about-content .feature-list li {
-        padding-left: 25px;
-        position: relative;
-      }
-      .about-content .feature-list li:before {
-        content: "✓";
-        position: absolute;
-        left: 0;
-        color: #5cb85c;
-        font-weight: bold;
-      }
-      .about-content strong {
-        color: #333;
-      }
-      .about-content a {
-        color: #337ab7;
-        text-decoration: none;
-      }
-      .about-content a:hover {
-        text-decoration: underline;
-      }
-    </style>
-{% endblock %}
 {% block content %}
+    <div class="about">
+    <nav class="about-toc" aria-label="On this page"></nav>
     <div class="about-content">
       <h1>RequestBin Enterprise</h1>
       <p>RequestBin Enterprise gives you a URL that will collect requests made to it and let you inspect them in a human-friendly way. Use RequestBin Enterprise to see what your HTTP client is sending or to inspect and debug webhook requests.</p>
@@ -123,7 +39,7 @@
       <ol>
         <li>When you open a bin's inspect view, a WebSocket connection is established</li>
         <li>When new requests arrive, the server emits a <code>bin_updated</code> event</li>
-        <li>Your browser automatically refreshes the request list</li>
+        <li>The new request is added to the list without losing your place</li>
         <li>No manual refresh needed - just watch requests stream in real-time</li>
       </ol>
 
@@ -180,8 +96,8 @@
       <h4>Home Page (<code>/</code>)</h4>
       <ul>
         <li><strong>Create a New Bin</strong>: Click the main button to generate a unique bin URL</li>
-        <li><strong>Recent Bins</strong>: View your recently created bins in the right sidebar</li>
-        <li><strong>Authentication</strong>: Login/Register links in the top navigation</li>
+        <li><strong>Recent Bins</strong>: View your recently created bins on the home page</li>
+        <li><strong>Authentication</strong>: Log in and Register are in the account menu</li>
       </ul>
 
       <h4>Bin Inspect View (<code>/&lt;bin-name&gt;?inspect</code>)</h4>
@@ -246,7 +162,7 @@
       <h3>How to Use</h3>
 
       <p><strong>1. Create a Bin</strong>:</p>
-      <pre><code># Via Web UI: Visit http://localhost:3200 and click "Create a RequestBin"
+      <pre><code># Via Web UI: Visit http://localhost:3200 and click "Create bin"
 # Via API: 
 curl -X POST http://localhost:3200/api/v1/bins</code></pre>
 
@@ -519,10 +435,7 @@ python test/test_auth.py           # Authentication system</code></pre>
 
       <h4>Frontend</h4>
       <ul>
-        <li><strong>Bootstrap 2.x</strong> - UI framework</li>
-        <li><strong>jQuery</strong> - JavaScript library</li>
         <li><strong>Font Awesome</strong> - Icon library</li>
-        <li><strong>Google Code Prettify</strong> - Syntax highlighting</li>
       </ul>
 
       <h4>Deployment</h4>
@@ -547,5 +460,6 @@ python test/test_auth.py           # Authentication system</code></pre>
         <li>All contributors who have helped improve this project</li>
         <li>Open source community for the amazing tools and libraries</li>
       </ul>
+    </div>
     </div>
 {% endblock %}

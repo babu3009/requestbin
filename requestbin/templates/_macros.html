@@ -1,0 +1,17 @@
+{% macro field(f, hint='', type=None, autocomplete=None, extra={}) %}
+{% set attrs = dict(extra) %}
+{% if type %}{% set _ = attrs.update({'type': type}) %}{% endif %}
+{% if autocomplete %}{% set _ = attrs.update({'autocomplete': autocomplete}) %}{% endif %}
+{% if hint or f.errors %}{% set _ = attrs.update({'aria-describedby': f.id ~ '-help'}) %}{% endif %}
+{% if f.errors %}{% set _ = attrs.update({'aria-invalid': 'true'}) %}{% endif %}
+<div class="field">
+  {{ f.label }}
+  {% if f.type == 'PasswordField' %}
+  <div class="password-wrap">{{ f(**attrs) }}<button type="button" class="password-toggle" aria-label="Show password">Show</button></div>
+  {% else %}{{ f(**attrs) }}{% endif %}
+  {% if f.errors %}<p class="field-error" id="{{ f.id }}-help">{{ f.errors[0] }}</p>
+  {% elif hint %}<p class="field-hint" id="{{ f.id }}-help">{{ hint }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro swatch(bin) %}<span class="swatch" style="--bin: rgb({{ bin.color|join(',') }})"></span>{% endmacro %}

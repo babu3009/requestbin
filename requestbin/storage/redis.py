@@ -45,7 +45,8 @@ class RedisStorage():
     def create_bin(self, private=False, custom_name=None, owner_email=None) -> Bin:
         bin = Bin(private, custom_name, owner_email)
         key = self._key(bin.name)
-        self.redis.set(key, bin.dump())
+        if not self.redis.set(key, bin.dump(), nx=True):
+            raise ValueError("A bin with this name already exists")
         self.redis.expireat(key, int(bin.created+self.bin_ttl))
         return bin
 
@@ -66,8 +67,10 @@ class RedisStorage():
         return int(self.redis.get(self._request_count_key()) or 0)
 
     def avg_req_size(self):
-        info = self.redis.info()
-        return info['used_memory'] / info['db0']['keys'] / 1024
+        keys = self.redis.dbsize()
+        if not keys:
+            return 0
+        return self.redis.info('memory')['used_memory'] / keys / 1024
 
     def lookup_bin(self, name):
         key = self._key(name)

@@ -119,7 +119,7 @@ def test_otp_functionality():
     
     # Test 8: Memory Storage with OTP
     print("\n[Test 8] Memory Storage with OTP Fields")
-    from requestbin.auth_storage import MemoryAuthStorage
+    from requestbin.auth.storage import MemoryAuthStorage
     
     storage = MemoryAuthStorage()
     

@@ -11,6 +11,8 @@ os.environ['STORAGE_BACKEND'] = 'requestbin.storage.memory.MemoryStorage'
 from requestbin import app, db, auth_db, config, socketio
 import json
 
+app.config['WTF_CSRF_ENABLED'] = False  # the test posts forms directly
+
 def test_full_workflow():
     """Test the complete bin creation and access workflow"""
     print("=" * 70)
@@ -27,7 +29,7 @@ def test_full_workflow():
         }, follow_redirects=True)
         
         print(f"   Status: {response.status_code}")
-        if response.status_code == 200:
+        if response.status_code == 200 and response.request.path != '/login':
             print(f"   ✅ Login successful")
         else:
             print(f"   ❌ Login failed")
@@ -108,10 +110,10 @@ def test_websocket_integration():
     # Test 2: Check WebSocket handlers
     print("\n2. Checking WebSocket event handlers...")
     try:
-        assert 'connect' in socketio.handlers['/']
-        assert 'disconnect' in socketio.handlers['/']
-        assert 'join' in socketio.handlers['/']
-        assert 'leave' in socketio.handlers['/']
+        assert 'connect' in socketio.server.handlers['/']
+        assert 'disconnect' in socketio.server.handlers['/']
+        assert 'join' in socketio.server.handlers['/']
+        assert 'leave' in socketio.server.handlers['/']
         print("   ✅ All event handlers registered")
         tests_passed += 1
     except (AssertionError, KeyError) as e:

@@ -5,7 +5,9 @@ __pycache__/
 .gitignore
 .vscode/
 *.log
-.env
+.env*
+config/manifest*.yml
+test/
 .DS_Store
 Thumbs.db
 test_sap_btp_config.py
