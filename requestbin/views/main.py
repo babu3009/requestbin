@@ -1,4 +1,4 @@
-import urllib
+import re
 
 from flask import (flash, make_response, redirect, render_template, request, 
                    session, url_for)
@@ -66,6 +66,17 @@ def _get_session_recent_bins():
     return recent
 
 
+def find_bin(name):
+    """Find the bin for a URL path: /mybin, or anything below it such as /mybin/orders"""
+    try:
+        return db.lookup_bin(name)
+    except KeyError:
+        base = re.split(r"[/.]", name, maxsplit=1)[0]
+        if not base or base == name:
+            raise
+        return db.lookup_bin(base)
+
+
 @app.endpoint("views.home")
 def home():
     return render_template("home.html", recent=expand_recent_bins())
@@ -74,19 +85,28 @@ def home():
 @app.endpoint("views.bin")
 def bin(name):
     try:
-        bin = db.lookup_bin(name)
+        bin = find_bin(name)
+        name = bin.name
     except KeyError:
+        if request.query_string.decode() == "inspect":
+            return render_template(
+                "error.html", heading="Bin not found",
+                message="This bin does not exist or has expired."), 404
         return "Bin Not found\n", 404
     if request.query_string.decode() == "inspect":
         # Require authentication to view inspect page
         if not current_user.is_authenticated:
             flash("Please login to view bin details.", "warning")
-            return redirect(url_for('auth.login', next=request.url))
+            return redirect(url_for('auth.login', next=request.full_path))
         if bin.private and session.get(bin.name) != bin.secret_key:
-            return "Private bin\n", 403
+            return render_template(
+                "error.html", heading="Private bin",
+                message="This bin can only be viewed from the browser that created it."), 403
         update_recent_bins(name)
+        # Live updates only need the requests, so skip loading the user's other bins
+        is_live_update = request.headers.get("X-Requested-With") == "fetch"
         return render_template(
-            "bin.html", bin=bin, base_url=request.scheme + "://" + request.host,
+            "bin.html", bin=bin, recent=[] if is_live_update else expand_recent_bins(), base_url=request.scheme + "://" + request.host,
             max_requests=config.MAX_REQUESTS, bin_ttl_hours=config.BIN_TTL // 3600
         )
     else:
@@ -98,20 +118,6 @@ def bin(name):
         }, room=name)
         resp = make_response("ok\n")
         return resp
-
-
-@app.endpoint("views.docs")
-def docs(name):
-    doc = db.lookup_doc(name)
-    if doc:
-        return render_template(
-            "doc.html",
-            content=doc["content"],
-            title=doc["title"],
-            recent=expand_recent_bins(),
-        )
-    else:
-        return "Not found", 404
 
 
 @app.endpoint("views.about")

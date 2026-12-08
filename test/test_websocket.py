@@ -118,6 +118,9 @@ def test_websocket_client_code():
     try:
         with open('requestbin/templates/bin.html', 'r') as f:
             content = f.read()
+            # The live-update code is in app.js; the template loads Socket.IO
+            with open('requestbin/static/js/app.js', 'r') as js:
+                content += js.read()
             
             # Check for Socket.IO CDN
             if 'socket.io' in content and 'cdn.socket.io' in content:
@@ -152,7 +155,7 @@ def test_websocket_client_code():
                 tests_failed += 1
             
             # Check for page reload logic
-            if 'window.location.reload()' in content:
+            if 'refreshRequests()' in content and 'mergeRequests(' in content:
                 print("  ✓ Auto-refresh logic present")
                 tests_passed += 1
             else:

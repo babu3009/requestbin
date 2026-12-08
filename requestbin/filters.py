@@ -5,6 +5,10 @@ import os
 import time
 import urllib
 
+def utc_from_timestamp(ts):
+    return datetime.datetime.fromtimestamp(ts, datetime.timezone.utc).replace(tzinfo=None)
+
+
 def approximate_time(ts):
     if not isinstance(ts, (int, float, complex)):
         return ""
@@ -37,6 +41,9 @@ def friendly_size(bytes):
     elif bytes <= 1024 * 1024:
         bytes = round(bytes / 1024.0, 2)
         unit = "kB"
+    else:
+        bytes = round(bytes / (1024.0 * 1024.0), 2)
+        unit = "MB"
 
     return "{} {}".format(bytes, unit)
 
@@ -80,7 +87,7 @@ def exact_time(ts):
     if not isinstance(ts, (int, float, complex)):
         return None
 
-    return datetime.datetime.utcfromtimestamp(ts)
+    return utc_from_timestamp(ts)
 
 
 def time_class(secs):
@@ -118,7 +125,7 @@ def short_date(input):
     if isinstance(input, (bytes, str)):
         dt = parse(input)
     elif isinstance(input, (int, float, complex)):
-        dt = datetime.datetime.utcfromtimestamp(float(input))
+        dt = utc_from_timestamp(float(input))
     else:
         return ""
 
@@ -130,7 +137,7 @@ def format_datetime(ts, format_str='%Y-%m-%d %H:%M:%S'):
     if not isinstance(ts, (int, float, complex)):
         return ""
     
-    dt = datetime.datetime.utcfromtimestamp(float(ts))
+    dt = utc_from_timestamp(float(ts))
     return dt.strftime(format_str)
 
 
@@ -139,6 +146,6 @@ def format_timezone(ts):
     if not isinstance(ts, (int, float, complex)):
         return ""
     
-    dt = datetime.datetime.utcfromtimestamp(float(ts))
+    dt = utc_from_timestamp(float(ts))
     # Return UTC for now, can be made configurable later
     return "UTC"

@@ -9,6 +9,48 @@ from requestbin import app, auth_db, config
 from requestbin.auth.forms import LoginForm, RegistrationForm, ChangePasswordForm, ForgotPasswordForm, ResetPasswordForm
 from requestbin.auth.utils import send_otp_email, send_approval_notification
 from functools import wraps
+from urllib.parse import urlsplit
+
+
+def is_safe_next(target):
+    """Only allow redirects to a path on this site"""
+    if not target or not target.startswith('/') or target.startswith('//'):
+        return False
+    # Browsers treat backslashes as slashes and drop control characters
+    if '\\' in target or any(ord(c) < 32 for c in target):
+        return False
+    parts = urlsplit(target)
+    return not parts.scheme and not parts.netloc
+
+
+MAX_OTP_ATTEMPTS = 5
+_otp_failures = {}
+
+
+def issue_otp(email, user):
+    """Create and email a new code. Returns False if the email could not be sent."""
+    _otp_failures.pop(email, None)
+    if not user:
+        return True
+    user.generate_otp()
+    auth_db.update_user(user)
+    return send_otp_email(user.email, user.otp_code)
+
+
+def check_otp(email, user, otp):
+    """Return 'ok', 'invalid' or 'expired'. A code stops working after a few wrong guesses."""
+    if _otp_failures.get(email, 0) >= MAX_OTP_ATTEMPTS or (user and not user.is_otp_valid()):
+        return 'expired'
+    if user and user.verify_otp(otp):
+        _otp_failures.pop(email, None)
+        return 'ok'
+    _otp_failures[email] = _otp_failures.get(email, 0) + 1
+    if _otp_failures[email] >= MAX_OTP_ATTEMPTS:
+        if user:
+            user.otp_code = user.otp_created_at = None
+            auth_db.update_user(user)
+        return 'expired'
+    return 'invalid'
 
 
 def admin_required(f):
@@ -63,7 +105,7 @@ def login():
             
             # Redirect to next page or home
             next_page = request.args.get('next')
-            if next_page:
+            if is_safe_next(next_page):
                 return redirect(next_page)
             return redirect(url_for('views.home'))
         else:
@@ -99,8 +141,11 @@ def register():
             # All non-admin users require email verification via OTP
             if not user.is_admin and user.otp_code:
                 # Send OTP email
-                send_otp_email(user.email, user.otp_code)
+                sent = send_otp_email(user.email, user.otp_code)
                 session['pending_email'] = user.email
+                if not sent:
+                    flash('Your account was created, but the code could not be sent. Please request a new one.', 'danger')
+                    return redirect(url_for('auth.verify_email'))
                 
                 # Different messages based on auto-approval status
                 if user.is_approved:
@@ -171,7 +216,10 @@ def approve_user(email):
 @admin_required
 def reject_user(email):
     """Reject a pending user"""
-    if email == config.ADMIN_EMAIL:
+    user = auth_db.get_user(email)
+    if not user:
+        flash(f'User {email} not found.', 'danger')
+    elif user.is_admin or email == config.ADMIN_EMAIL:
         flash('Cannot delete the admin user.', 'danger')
     else:
         auth_db.reject_user(email)
@@ -204,18 +252,19 @@ def verify_email():
     if request.method == 'POST':
         otp = request.form.get('otp', '').strip()
         
-        if user.verify_otp(otp):
+        result = check_otp(email, user, otp)
+        if result == 'ok':
             # OTP verified successfully
             auth_db.update_user(user)
             session.pop('pending_email', None)
             flash('Email verified successfully! You can now log in.', 'success')
             return redirect(url_for('auth.login'))
         else:
-            if not user.is_otp_valid():
-                flash('OTP has expired. Please request a new one.', 'danger')
+            if result == 'expired':
+                flash('This code no longer works. Please request a new one.', 'danger')
             else:
                 flash('Invalid OTP code. Please try again.', 'danger')
-    
+
     # Calculate time remaining
     expiry_seconds = user.get_otp_expiry_time()
     expiry_hours = int(expiry_seconds // 3600)
@@ -248,14 +297,10 @@ def resend_otp():
         session.pop('pending_email', None)
         return redirect(url_for('auth.login'))
     
-    # Generate new OTP
-    user.generate_otp()
-    auth_db.update_user(user)
-    
-    # Send email
-    send_otp_email(user.email, user.otp_code)
-    
-    flash('A new OTP code has been sent to your email.', 'success')
+    if issue_otp(email, user):
+        flash('A new OTP code has been sent to your email.', 'success')
+    else:
+        flash('The code could not be sent. Please try again later.', 'danger')
     return redirect(url_for('auth.verify_email'))
 
 
@@ -272,8 +317,10 @@ def change_password():
             return render_template('auth/change_password.html', form=form)
         
         # Update password
-        current_user.set_password(form.new_password.data)
-        auth_db.update_user(current_user)
+        # Save the real user: current_user is a proxy for whoever is making the request
+        user = current_user._get_current_object()
+        user.set_password(form.new_password.data)
+        auth_db.update_user(user)
         
         flash('Your password has been changed successfully!', 'success')
         return redirect(url_for('auth.profile'))
@@ -290,25 +337,13 @@ def forgot_password():
     form = ForgotPasswordForm()
     
     if form.validate_on_submit():
-        user = auth_db.get_user(form.email.data)
-        
-        if user:
-            # Generate OTP for password reset
-            user.generate_otp()
-            auth_db.update_user(user)
-            
-            # Send OTP email
-            send_otp_email(user.email, user.otp_code)
-            
-            # Store email in session for reset page
-            session['reset_email'] = user.email
-            
-            flash(f'An OTP code has been sent to {user.email}. Please check your email.', 'success')
-            return redirect(url_for('auth.reset_password'))
-        else:
-            # Don't reveal if email exists or not for security
-            flash(f'If an account exists with {form.email.data}, an OTP code has been sent.', 'info')
-    
+        # Respond the same way whether or not the account exists
+        email = form.email.data
+        issue_otp(email, auth_db.get_user(email))
+        session['reset_email'] = email
+        flash(f'If an account exists for {email}, a code has been sent to it.', 'info')
+        return redirect(url_for('auth.reset_password'))
+
     return render_template('auth/forgot_password.html', form=form)
 
 
@@ -331,32 +366,22 @@ def reset_password():
         form.email.data = email
     
     if form.validate_on_submit():
-        user = auth_db.get_user(form.email.data)
-        
-        if not user:
-            flash('User not found.', 'danger')
-            session.pop('reset_email', None)
-            return redirect(url_for('auth.forgot_password'))
-        
-        # Verify OTP
-        if user.verify_otp(form.otp.data):
-            # OTP is valid, update password
+        user = auth_db.get_user(email)
+        result = check_otp(email, user, form.otp.data)
+
+        if result == 'ok':
             user.set_password(form.new_password.data)
             auth_db.update_user(user)
-            
-            # Clear session
             session.pop('reset_email', None)
-            
             flash('Your password has been reset successfully! You can now log in with your new password.', 'success')
             return redirect(url_for('auth.login'))
+        elif result == 'expired':
+            session.pop('reset_email', None)
+            flash('This code no longer works. Please request a new one.', 'danger')
+            return redirect(url_for('auth.forgot_password'))
         else:
-            if not user.is_otp_valid():
-                flash('OTP has expired. Please request a new one.', 'danger')
-                session.pop('reset_email', None)
-                return redirect(url_for('auth.forgot_password'))
-            else:
-                flash('Invalid OTP code. Please try again.', 'danger')
-    
+            flash('Invalid OTP code. Please try again.', 'danger')
+
     return render_template('auth/reset_password.html', form=form, email=email)
 
 
@@ -368,18 +393,6 @@ def resend_reset_otp():
         flash('No pending password reset found.', 'warning')
         return redirect(url_for('auth.forgot_password'))
     
-    user = auth_db.get_user(email)
-    if not user:
-        flash('User not found.', 'danger')
-        session.pop('reset_email', None)
-        return redirect(url_for('auth.forgot_password'))
-    
-    # Generate new OTP
-    user.generate_otp()
-    auth_db.update_user(user)
-    
-    # Send email
-    send_otp_email(user.email, user.otp_code)
-    
-    flash('A new OTP code has been sent to your email.', 'success')
+    issue_otp(email, auth_db.get_user(email))
+    flash(f'If an account exists for {email}, a new code has been sent to it.', 'info')
     return redirect(url_for('auth.reset_password'))

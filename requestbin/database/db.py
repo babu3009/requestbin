@@ -1,8 +1,4 @@
-import feedparser
-import time
-import re
 from requestbin import config
-from requestbin.models import Bin
 
 bin_ttl = config.BIN_TTL
 storage_backend = config.STORAGE_BACKEND
@@ -15,26 +11,3 @@ except ImportError as e:
     raise ImportError("Unable to load storage backend '{}': {}".format(storage_backend, e))
 
 db = klass(bin_ttl)
-
-def create_bin(private=False, custom_name=None, owner_email=None) -> Bin:
-    return db.create_bin(private, custom_name, owner_email)
-
-def create_request(bin, request):
-    return db.create_request(bin, request)
-
-def lookup_bin(name) -> Bin:
-    name=re.split(r"[/.]", name)[0]
-    return db.lookup_bin(name)
-
-def count_bins():
-    return db.count_bins()
-
-def count_requests():
-    return db.count_requests()
-
-def avg_req_size():
-    return db.avg_req_size()
-
-def get_bins_by_owner(owner_email):
-    """Get all bins owned by a specific user"""
-    return db.get_bins_by_owner(owner_email)

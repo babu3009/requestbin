@@ -14,10 +14,17 @@ class WSGIRawBody(object):
 
     def __call__(self, environ, start_response):
 
-        length = environ.get('CONTENT_LENGTH', '0')
-        length = 0 if length == '' else int(length)
-
-        body = environ['wsgi.input'].read(length)
+        if 'chunked' in environ.get('HTTP_TRANSFER_ENCODING', '').lower():
+            # Chunked requests have no Content-Length; the server decodes the chunks
+            body = environ['wsgi.input'].read()
+            environ['CONTENT_LENGTH'] = str(len(body))
+            environ['wsgi.input_terminated'] = True
+        else:
+            try:
+                length = max(int(environ.get('CONTENT_LENGTH') or 0), 0)
+            except ValueError:
+                length = 0
+            body = environ['wsgi.input'].read(length)
         environ['raw'] = body
         environ['wsgi.input'] = BytesIO(body)
 
@@ -71,7 +78,7 @@ def on_disconnect():
     """Handle client disconnection"""
     print("Client disconnected")
 
-if os.environ.get('ENABLE_CORS', config.ENABLE_CORS):
+if config.ENABLE_CORS:
     cors = CORS(app, resources={r"*": {"origins": os.environ.get('CORS_ORIGINS', config.CORS_ORIGINS)}})
 
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -79,6 +86,15 @@ app.wsgi_app = WSGIRawBody(ProxyFix(app.wsgi_app))
 
 app.debug = config.DEBUG
 app.secret_key = config.FLASK_SESSION_SECRET_KEY
+app.config.update(
+    # Lax keeps other sites from posting with a user's login
+    SESSION_COOKIE_SAMESITE='Lax',
+    REMEMBER_COOKIE_SAMESITE='Lax',
+    REMEMBER_COOKIE_HTTPONLY=True,
+    # Cloud Foundry always serves over https; local runs may not
+    SESSION_COOKIE_SECURE='VCAP_APPLICATION' in os.environ,
+    REMEMBER_COOKIE_SECURE='VCAP_APPLICATION' in os.environ,
+)
 app.root_path = os.path.abspath(os.path.dirname(__file__))
 
 # Initialize Flask-Login
@@ -130,7 +146,6 @@ app.jinja_env.filters['format_timezone'] = format_timezone
 app.add_url_rule('/', 'views.home')
 app.add_url_rule('/<path:name>', 'views.bin', methods=['GET', 'POST', 'DELETE', 'PUT', 'OPTIONS', 'HEAD', 'PATCH', 'TRACE'])
 
-app.add_url_rule('/docs/<name>', 'views.docs')
 app.add_url_rule('/about', 'views.about')
 
 # Authentication routes
@@ -148,6 +163,7 @@ app.add_url_rule('/resend-otp', 'auth.resend_otp', methods=['GET', 'POST'])
 app.add_url_rule('/auth/change-password', 'auth.change_password', methods=['GET', 'POST'])
 app.add_url_rule('/auth/forgot-password', 'auth.forgot_password', methods=['GET', 'POST'])
 app.add_url_rule('/auth/reset-password', 'auth.reset_password', methods=['GET', 'POST'])
+app.add_url_rule('/auth/resend-reset-otp', 'auth.resend_reset_otp')
 
 # API routes
 app.add_url_rule('/api/v1/bins', 'api.bins', methods=['POST'])
