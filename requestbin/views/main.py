@@ -122,4 +122,7 @@ def bin(name):
 
 @app.endpoint("views.about")
 def about():
-    return render_template("about.html", recent=expand_recent_bins())
+    return render_template(
+        "about.html", base_url=request.scheme + "://" + request.host,
+        max_requests=config.MAX_REQUESTS, bin_ttl_hours=config.BIN_TTL // 3600
+    )

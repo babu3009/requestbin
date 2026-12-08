@@ -4,6 +4,7 @@ Test script to verify PostgreSQL storage configuration
 Run this to test your PostgreSQL setup before deployment
 """
 
+import _setup  # noqa: F401
 import os
 import json
 import sys

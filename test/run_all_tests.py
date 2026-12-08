@@ -4,6 +4,7 @@ Master test suite runner for RequestBin
 Runs all test modules and provides comprehensive report
 """
 
+import _setup  # noqa: F401
 import os
 import sys
 import subprocess
@@ -209,7 +210,7 @@ def main():
         print("  ✓ UI/UX improvements")
         print("\nNext Steps:")
         print("  1. Run: python web.py")
-        print("  2. Visit: http://localhost:4000")
+        print("  2. Visit: http://localhost:3200")
         print("  3. Test all features in the browser")
         return 0
     else:

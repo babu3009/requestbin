@@ -4,6 +4,7 @@ UI/UX feature tests for RequestBin Enterprise
 Tests layout updates, copy functionality, and navigation improvements
 """
 
+import _setup  # noqa: F401
 import os
 import sys
 import re

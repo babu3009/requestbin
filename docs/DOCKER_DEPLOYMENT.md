@@ -1,299 +1,91 @@
-# Docker Deployment Guide
+# Docker deployment
 
-This guide explains how to deploy RequestBin using Docker Compose with either Redis or PostgreSQL as the storage backend.
+To get started, follow the [Docker quick start](DOCKER_QUICK_START.md).
 
-## Quick Start
+## Choose a backend
 
-### Default (Redis Backend)
+| | PostgreSQL | Redis |
+|---|---|---|
+| Bins and requests survive a restart | Yes | Yes |
+| User accounts survive a restart | Yes | No |
+| Settings file | `.env.postgresql.sample` | `.env.redis.sample` |
 
-The simplest way to start RequestBin with Redis storage:
+Without a `.env` file, Compose uses Redis and default passwords.
 
-```bash
-docker-compose up -d
-```
-
-This will start:
-- RequestBin application on port 8000
-- Redis for storage (with persistent volume)
-- PostgreSQL (running but not used)
-
-### Switch to PostgreSQL Backend
-
-To use PostgreSQL instead of Redis:
-
-1. **Copy the PostgreSQL environment file:**
-   ```bash
-   # Windows PowerShell
-   Copy-Item .env.postgresql.sample .env
-   
-   # Linux/Mac
-   cp .env.postgresql.sample .env
-   ```
-
-2. **Start the services:**
-   ```bash
-   docker-compose up -d
-   ```
-
-### Switch to Redis Backend
-
-To switch back to Redis:
-
-1. **Copy the Redis environment file:**
-   ```bash
-   # Windows PowerShell
-   Copy-Item .env.redis.sample .env
-   
-   # Linux/Mac
-   cp .env.redis.sample .env
-   ```
-
-2. **Restart the services:**
-   ```bash
-   docker-compose restart app
-   ```
-
-## Storage Backend Comparison
-
-| Feature | Redis | PostgreSQL |
-|---------|-------|------------|
-| **Speed** | Very Fast | Fast |
-| **Persistence** | Good (AOF enabled) | Excellent (ACID compliant) |
-| **Data Integrity** | Good | Excellent |
-| **Memory Usage** | Higher | Lower |
-| **Scalability** | Excellent | Excellent |
-| **Best For** | High-speed caching, temporary data | Long-term storage, production use |
-
-## Configuration Options
-
-### Environment Variables
-
-You can customize the deployment by editing the `.env` file or setting environment variables:
-
-#### Storage Backend
-```bash
-# Choose your storage backend
-STORAGE_BACKEND=requestbin.storage.redis.RedisStorage
-# or
-STORAGE_BACKEND=requestbin.storage.postgresql.PostgreSQLStorage
-```
-
-#### PostgreSQL Settings
-```bash
-POSTGRES_HOST=postgres          # PostgreSQL host (default: postgres)
-POSTGRES_PORT=5432              # PostgreSQL port (default: 5432)
-POSTGRES_DB=requestbin          # Database name
-POSTGRES_USER=requestbin        # Database user
-POSTGRES_PASSWORD=requestbin123 # Database password
-POSTGRES_SCHEMA=requestbin_app  # Schema name
-```
-
-#### Redis Settings
-```bash
-REDIS_URL=//redis:6379          # Redis connection URL
-```
-
-#### Application Settings
-```bash
-MAX_REQUESTS=200                # Maximum requests per bin
-BIN_TTL=345600                  # Bin lifetime in seconds (96 hours)
-WORKERS=2                       # Number of Gunicorn workers
-```
-
-## Advanced Usage
-
-### Build and Run
+## Switch backends
 
 ```bash
-# Build the image
-docker-compose build
-
-# Start services in detached mode
-docker-compose up -d
-
-# View logs
-docker-compose logs -f app
-
-# Stop services
-docker-compose down
-
-# Stop and remove volumes (WARNING: This deletes all data!)
-docker-compose down -v
+./scripts/deployment/switch-backend.sh postgresql       # or redis, or status
+docker compose up -d
 ```
 
-### Using Custom Configuration
+```powershell
+.\scripts\deployment\switch-backend.ps1 postgresql      # or redis, or status
+docker compose up -d
+```
 
-Create your own `.env` file with custom settings:
+The script saves your current `.env` as `.env.backup`, then replaces it with `.env.postgresql` or `.env.redis` if you have one, or otherwise with the sample. **Check the passwords in the new `.env` before starting.** Data is not moved between backends.
+
+## Email
+
+Compose does not pass email settings to the app, so codes appear in its log:
 
 ```bash
-# .env
-STORAGE_BACKEND=requestbin.storage.postgresql.PostgreSQLStorage
-POSTGRES_PASSWORD=your_secure_password_here
-MAX_REQUESTS=500
-BIN_TTL=172800  # 48 hours
+docker compose logs app
 ```
 
-Then start the services:
-
-```bash
-docker-compose up -d
-```
-
-### Accessing Services
-
-- **RequestBin Web UI:** http://localhost:8000
-- **PostgreSQL Database:** localhost:5432 (from host machine)
-- **Redis:** localhost:6379 (if you expose the port)
-
-### Expose Database Ports (Optional)
-
-To access the databases from your host machine, add port mappings:
+To send email, add the settings under `environment` for the `app` service in `docker-compose.yml`:
 
 ```yaml
-# In docker-compose.yml
-postgres:
-  ports:
-    - "5432:5432"
-
-redis:
-  ports:
-    - "6379:6379"
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
 ```
 
-## Data Persistence
-
-Both Redis and PostgreSQL use Docker volumes for data persistence:
-
-- **redis-data:** Stores Redis AOF files
-- **postgres-data:** Stores PostgreSQL database files
-
-### Backup PostgreSQL Data
+## Run without Compose
 
 ```bash
-# Create backup
-docker-compose exec postgres pg_dump -U requestbin requestbin > backup.sql
-
-# Restore backup
-docker-compose exec -T postgres psql -U requestbin requestbin < backup.sql
+docker build -t requestbin .
+docker run -d -p 8000:8000 \
+  -e FLASK_SESSION_SECRET_KEY=<key> \
+  -e ADMIN_EMAIL=<email> \
+  -e ADMIN_PASSWORD=<password> \
+  requestbin
 ```
 
-### Backup Redis Data
+This uses memory storage. To keep data, add the PostgreSQL variables from the [configuration reference](CONFIG_UPDATE.md).
+
+## Back up PostgreSQL
+
+If you changed the database user or name, use yours in place of `requestbin`.
 
 ```bash
-# Create backup
-docker-compose exec redis redis-cli SAVE
-docker cp $(docker-compose ps -q redis):/data/dump.rdb ./redis-backup.rdb
-
-# Restore backup
-docker cp ./redis-backup.rdb $(docker-compose ps -q redis):/data/dump.rdb
-docker-compose restart redis
+docker compose exec -T postgres pg_dump -U requestbin requestbin > backup.sql
 ```
+
+To restore into an empty database:
+
+```bash
+docker compose stop app
+docker compose exec -T postgres psql -U requestbin requestbin < backup.sql
+docker compose start app
+```
+
+Compose creates the tables in a new database, so drop the `requestbin_app` schema before restoring into one.
+
+## Before going live
+
+- Set strong values for `FLASK_SESSION_SECRET_KEY`, `ADMIN_PASSWORD` and `POSTGRES_PASSWORD`.
+- Put an HTTPS proxy that supports WebSockets in front of port 8000.
+- Run one app container.
 
 ## Troubleshooting
 
-### Check Service Health
-
-```bash
-# Check all services status
-docker-compose ps
-
-# Check specific service logs
-docker-compose logs app
-docker-compose logs postgres
-docker-compose logs redis
-```
-
-### PostgreSQL Connection Issues
-
-```bash
-# Check if PostgreSQL is ready
-docker-compose exec postgres pg_isready -U requestbin
-
-# Connect to PostgreSQL
-docker-compose exec postgres psql -U requestbin -d requestbin
-
-# Verify schema
-docker-compose exec postgres psql -U requestbin -d requestbin -c "\dn"
-```
-
-### Redis Connection Issues
-
-```bash
-# Check Redis connectivity
-docker-compose exec redis redis-cli ping
-
-# Check Redis info
-docker-compose exec redis redis-cli INFO
-```
-
-### Application Issues
-
-```bash
-# Check environment variables
-docker-compose exec app env | grep -E 'STORAGE|POSTGRES|REDIS'
-
-# Restart application
-docker-compose restart app
-
-# View real-time logs
-docker-compose logs -f app
-```
-
-### Database Migration
-
-If you want to switch from Redis to PostgreSQL (or vice versa) and preserve data:
-
-1. **Export data from current backend** (if applicable)
-2. **Switch to new backend** by updating `.env`
-3. **Restart services:**
-   ```bash
-   docker-compose down
-   docker-compose up -d
-   ```
-
-**Note:** Data is NOT automatically migrated between storage backends. Each backend maintains its own data store.
-
-## Production Deployment
-
-For production deployments, consider:
-
-1. **Use PostgreSQL** for better data integrity and persistence
-2. **Set strong passwords** in your `.env` file
-3. **Enable SSL/TLS** for database connections
-4. **Use environment secrets** instead of `.env` files
-5. **Set up regular backups**
-6. **Monitor resource usage**
-7. **Configure log rotation**
-8. **Use a reverse proxy** (nginx, traefik) for HTTPS
-
-Example production `.env`:
-
-```bash
-STORAGE_BACKEND=requestbin.storage.postgresql.PostgreSQLStorage
-POSTGRES_PASSWORD=your_very_secure_password_here
-MAX_REQUESTS=1000
-BIN_TTL=604800  # 7 days
-WORKERS=4
-```
-
-## Resource Requirements
-
-### Minimum Requirements
-- **CPU:** 1 core
-- **RAM:** 512 MB
-- **Disk:** 2 GB
-
-### Recommended for Production
-- **CPU:** 2+ cores
-- **RAM:** 2 GB+
-- **Disk:** 10 GB+ (depending on usage)
-
-## Support
-
-For issues and questions:
-- GitHub Issues: https://github.com/babu3009/requestbin/issues
-- Documentation: See README.md
-
-## License
-
-MIT License - See LICENSE file for details
+| Problem | What to do |
+|---|---|
+| Port 8000 is in use | In `docker-compose.yml`, change `"8000:8000"` to, for example, `"8080:8000"` |
+| PostgreSQL refuses the password | The password is set when the database volume is first created. Use the original, or delete the volume **and its data** with `docker compose down -v` |
+| Changes to `.env` have no effect | Run `docker compose up -d`, not `restart` |
+| The app does not start | Run `docker compose logs app` |

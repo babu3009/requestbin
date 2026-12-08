@@ -3,6 +3,7 @@ Test OTP Email Verification Functionality
 Tests OTP generation, validation, expiry, and email workflow
 """
 
+import _setup  # noqa: F401
 import sys
 import os
 import time

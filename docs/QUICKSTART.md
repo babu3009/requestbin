@@ -1,107 +1,50 @@
-# RequestBin - Quick Start Guide
+# Quick start and troubleshooting
 
-## Problem: "Bin Not found" Error
+## Run locally
 
-If you're seeing "Bin Not found" when trying to create a bin, this is likely due to one of these issues:
+Follow the [README quick start](../README.md#quick-start) to run with memory storage. To keep data between restarts, use [PostgreSQL](POSTGRESQL_QUICKSTART.md).
 
-### 1. Running without proper environment configuration
-
-**Solution:** Use the provided startup scripts
-
-#### Option A: Memory Backend (Simplest - No database needed)
-```powershell
-.\run-local-memory.ps1
-```
-
-#### Option B: PostgreSQL Backend (Persistent storage)
-```powershell
-# First, make sure PostgreSQL is running and initialized:
-createdb requestbin
-psql -d requestbin -f schema.sql
-
-# Then run:
-.\run-local-postgres.ps1
-```
-
-### 2. Session/Authentication Issues
-
-The API endpoint requires authentication. Make sure you:
-
-1. **Register an account** at http://localhost:4000/register
-   - Use an auto-approve domain (tarento.com or ivolve.ai) for instant access
-   - OR use any email and wait for admin approval
-
-2. **Verify your email** with the OTP code (printed in console if SMTP not configured)
-
-3. **Login** at http://localhost:4000/login
-
-4. **Then create bins** - they should work now!
-
-### 3. Memory Backend Limitation
-
-If using Memory backend, bins are stored in RAM and **will be lost when you restart the application**.
-
-To persist bins across restarts, use PostgreSQL backend.
-
-### 4. Flask Session Secret Key
-
-The application needs a secret key for sessions. This is configured in:
-- `manifest-postgresql.yml` (for SAP BTP deployment)
-- Or set via environment variable: `$env:FLASK_SESSION_SECRET_KEY = "your-secret-key"`
-
-The startup scripts handle this automatically.
-
-## Testing
-
-To verify everything is working:
-
-```powershell
-# Run diagnostics
-python diagnose.py
-
-# Test bin creation
-python debug_bin_creation.py
-
-# Test full workflow
-python test_workflow.py
-```
-
-## Default Credentials
-
-- **Admin Email:** admin@requestbin.local
-- **Admin Password:** your-admin-password
-
-Change these in production!
-
-## Auto-Approve Domains
-
-Users with these email domains are automatically approved:
-- tarento.com
-- ivolve.ai
-
-All other domains require admin approval.
+The app runs at <http://localhost:3200>. Without other settings, log in as `admin@requestbin.local` with password `admin123`.
 
 ## Troubleshooting
 
-### Check if app is running:
-```powershell
-# Should see Flask server on http://localhost:4000
+To check the settings, storage and admin account, run:
+
+```bash
+python scripts/debug/diagnose.py
 ```
 
-### Check authentication:
-1. Can you access http://localhost:4000/login?
-2. Can you login with admin credentials?
-3. After login, can you see "Create a RequestBin" button?
+It creates one test bin in the configured storage.
 
-### Check logs:
-- OTP codes are printed to console if SMTP is not configured
-- Any errors will appear in the terminal where you started the app
+### "Bin Not found"
 
-### Still having issues?
+- The bin has expired. Bins last 96 hours by default.
+- The app was restarted while using memory storage.
+- The app is using a different database or backend from the one the bin was created in. Check `STORAGE_BACKEND`.
 
-1. Stop the application (Ctrl+C)
-2. Run: `python diagnose.py`
-3. Check the output for any errors
-4. Restart with the appropriate script:
-   - `.\run-local-memory.ps1` (simplest)
-   - `.\run-local-postgres.ps1` (with database)
+### "Private bin"
+
+A private bin opens only in the browser that created it. Clearing cookies, logging in from another browser, or changing `FLASK_SESSION_SECRET_KEY` makes it unviewable.
+
+### Cannot log in
+
+- **Account pending approval:** an admin must approve it at `/admin/users`.
+- **Email not verified:** enter the emailed code. If email is not set up, the code is in the app's log.
+- **Account missing after a restart:** accounts are kept only in memory unless you use PostgreSQL.
+- **Admin password from the settings does not work:** it applies only when the account is first created. See [Password management](PASSWORD_MANAGEMENT.md).
+
+### `ModuleNotFoundError`
+
+Activate your virtual environment and run `pip install -r requirements.txt`.
+
+### The inspector says "Reconnecting"
+
+The browser cannot open the live connection. Check that a proxy or firewall allows WebSockets and that the browser can load scripts from `cdn.socket.io`. You can still use the refresh button.
+
+### Port already in use
+
+Choose another one with the `PORT` variable.
+
+### Database connection fails
+
+See [PostgreSQL troubleshooting](POSTGRESQL_SETUP.md#troubleshooting).

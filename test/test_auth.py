@@ -4,6 +4,7 @@ Test script for authentication system
 Verifies authentication configuration and creates test users
 """
 
+import _setup  # noqa: F401
 import os
 import sys
 

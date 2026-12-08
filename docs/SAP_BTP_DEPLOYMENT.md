@@ -1,59 +1,91 @@
-# SAP BTP Deployment Instructions
+# Deploy to SAP BTP Cloud Foundry
 
-## Prerequisites
-1. Install CF CLI: https://docs.cloudfoundry.org/cf-cli/install-go-cli.html
-2. Login to your SAP BTP space:
-   ```
-   cf login -a <api-endpoint> -o <org> -s <space>
-   ```
+RequestBin runs on the Python buildpack with Python 3.14 and the `cflinuxfs5` stack. Use PostgreSQL: with Redis, user accounts are lost whenever the app restarts.
 
-## Redis Service Setup
-You mentioned you already have the Redis service created. If not, create it with:
+## Before you start
+
+You need the [CF CLI](https://docs.cloudfoundry.org/cf-cli/install-go-cli.html) and access to a Cloud Foundry space.
+
 ```bash
-cf create-service redis-enterprise-cloud <plan-name> requestbin-redis
+cf login -a <api-endpoint> -o <org> -s <space>
 ```
 
-Bind it manually if needed:
-```bash
-cf bind-service requestbin-app requestbin-redis
-```
+## First deployment
 
-## Deployment Steps
+1. **Create the database**, if you don't have one. Find the service and plan names with `cf marketplace`.
 
-1. **Ensure all dependencies are listed in requirements.txt**
-2. **Deploy the application:**
    ```bash
-   cf push
+   cf create-service postgresql-db <plan> postgres
+   cf service postgres        # wait for "create succeeded"
    ```
 
-## Environment Variables
-The app is configured to automatically detect SAP BTP Redis service via VCAP_SERVICES.
+2. **Create your manifest:**
 
-Your Redis service details:
-- Host: master.rg-ef83f777-8965-4ef9-b9ab-8bb1e87043a5.iroxbd.euc1.cache.amazonaws.com
-- Port: 1608
-- TLS: Enabled
-- Password: (from service key)
+   ```bash
+   cp config/manifest-postgresql.sample.yml config/manifest-postgresql.yml
+   ```
+
+3. **Fill in the manifest.** Replace every `<placeholder>`. Generate `FLASK_SESSION_SECRET_KEY` with:
+
+   ```bash
+   python -c "import secrets; print(secrets.token_hex(32))"
+   ```
+
+   Never commit this file; git ignores it.
+
+4. **Deploy** from the project folder:
+
+   ```bash
+   cf push -f config/manifest-postgresql.yml -p .
+   ```
+
+The app finds the database through its service binding, then creates its tables and admin account. Work through the [first-run check](SUCCESS.md).
+
+## Updating
+
+```bash
+cf push -f config/manifest-postgresql.yml -p . --strategy rolling
+```
+
+A rolling update keeps the app available. Keep `instances: 1`, because live updates are not shared between instances.
+
+### Upgrading from a version before December 2026
+
+- Set `FLASK_SESSION_SECRET_KEY` before you deploy.
+- Everyone must log in again.
+- Existing private bins can no longer be viewed.
+
+## If credentials are exposed
+
+1. Log in and change the admin password under **Change password**. Changing it in the manifest has no effect on an existing account.
+2. Put a new `FLASK_SESSION_SECRET_KEY` in the manifest.
+3. Replace the database credentials by rebinding the service, then deploy. The app is without its database between these commands, so choose a quiet time:
+
+   ```bash
+   cf unbind-service requestbin-app postgres
+   cf bind-service requestbin-app postgres
+   cf push -f config/manifest-postgresql.yml -p .
+   ```
+
+4. List any service keys with `cf service-keys postgres` and delete exposed ones with `cf delete-service-key postgres <key>`.
+
+## Using Redis instead
+
+Create a Redis service, copy `config/manifest.sample.yml` to `config/manifest.yml`, fill it in, and deploy with `-f config/manifest.yml`.
 
 ## Troubleshooting
 
-1. **Check app logs:**
-   ```bash
-   cf logs requestbin-app --recent
-   ```
+```bash
+cf app requestbin-app               # status, stack and buildpack
+cf logs requestbin-app --recent     # recent log entries
+cf services                         # service bindings
+```
 
-2. **Check service binding:**
-   ```bash
-   cf env requestbin-app
-   ```
+`cf env requestbin-app` also shows the settings, including passwords, so don't share its output.
 
-3. **Check Redis connectivity:**
-   ```bash
-   cf ssh requestbin-app
-   ```
-
-## Important Notes
-- The app automatically detects SAP BTP environment via VCAP_SERVICES
-- SSL/TLS is enabled for Redis connections
-- DB 0 is used by default for SAP BTP Redis
-- Certificate hostname verification is disabled for SAP BTP compatibility
+| Problem | Likely cause |
+|---|---|
+| App does not start and the log shows a database error | The service is not bound, or its name in the manifest is wrong |
+| Python version not found during staging | The landscape's buildpack does not offer 3.14. Check `cf buildpacks` |
+| Everyone is logged out after a deployment | `FLASK_SESSION_SECRET_KEY` changed |
+| Codes do not arrive | Email settings are wrong. See [Email codes](OTP_VERIFICATION.md) |
