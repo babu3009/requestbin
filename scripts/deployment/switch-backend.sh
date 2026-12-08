@@ -4,7 +4,7 @@
 set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-cd "$SCRIPT_DIR"
+cd "$SCRIPT_DIR/../.."
 
 # Colors for output
 GREEN='\033[0;32m'
@@ -73,6 +73,11 @@ switch_backend() {
             ;;
     esac
     
+    # Without your own copy, start from the sample
+    if [ ! -f "$env_file" ]; then
+        env_file="$env_file.sample"
+    fi
+
     if [ ! -f "$env_file" ]; then
         echo -e "${RED}Error: Configuration file '$env_file' not found!${NC}"
         exit 1

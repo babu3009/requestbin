@@ -1,4 +1,4 @@
-# RequestBin Storage Backend Switcher for Docker Compose (PowerShell)
+﻿# RequestBin Storage Backend Switcher for Docker Compose (PowerShell)
 
 param(
     [Parameter(Position=0)]
@@ -7,7 +7,7 @@ param(
 )
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-Set-Location $ScriptDir
+Set-Location "$ScriptDir/../.."
 
 # Function to display usage
 function Show-Usage {
@@ -76,6 +76,11 @@ function Switch-Backend {
         }
     }
     
+    # Without your own copy, start from the sample
+    if (-not (Test-Path $envFile)) {
+        $envFile = "$envFile.sample"
+    }
+
     if (-not (Test-Path $envFile)) {
         Write-Host "Error: Configuration file '$envFile' not found!" -ForegroundColor Red
         exit 1

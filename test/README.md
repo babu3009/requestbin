@@ -566,7 +566,7 @@ echo $POSTGRES_HOST $POSTGRES_PORT $POSTGRES_DB
 **Environment Variable Issues**
 ```bash
 # Use .env file for local testing
-cp .env.example .env
+cp .env.sample .env
 # Edit .env with your settings
 ```
 

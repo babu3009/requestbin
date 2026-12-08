@@ -199,11 +199,11 @@ curl -X POST http://localhost:3200/api/v1/bins</code></pre>
 
       <h4>Start with PostgreSQL</h4>
       <pre><code># Windows PowerShell
-Copy-Item .env.postgresql .env
+Copy-Item .env.postgresql.sample .env
 docker-compose up -d
 
 # Linux/Mac
-cp .env.postgresql .env
+cp .env.postgresql.sample .env
 docker-compose up -d</code></pre>
 
       <h4>Switch Between Backends</h4>

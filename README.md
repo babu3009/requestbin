@@ -174,11 +174,11 @@ docker-compose up -d
 #### Start with PostgreSQL
 ```bash
 # Windows PowerShell
-Copy-Item .env.postgresql .env
+Copy-Item .env.postgresql.sample .env
 docker-compose up -d
 
 # Linux/Mac
-cp .env.postgresql .env
+cp .env.postgresql.sample .env
 docker-compose up -d
 ```
 

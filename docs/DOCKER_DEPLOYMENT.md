@@ -24,10 +24,10 @@ To use PostgreSQL instead of Redis:
 1. **Copy the PostgreSQL environment file:**
    ```bash
    # Windows PowerShell
-   Copy-Item .env.postgresql .env
+   Copy-Item .env.postgresql.sample .env
    
    # Linux/Mac
-   cp .env.postgresql .env
+   cp .env.postgresql.sample .env
    ```
 
 2. **Start the services:**
@@ -42,10 +42,10 @@ To switch back to Redis:
 1. **Copy the Redis environment file:**
    ```bash
    # Windows PowerShell
-   Copy-Item .env.redis .env
+   Copy-Item .env.redis.sample .env
    
    # Linux/Mac
-   cp .env.redis .env
+   cp .env.redis.sample .env
    ```
 
 2. **Restart the services:**
